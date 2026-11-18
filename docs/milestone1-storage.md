@@ -15,7 +15,8 @@
   file, so projecting a subset of columns reads only those columns'
   pages.
 * **Replacement-policy and layout benchmarks.** See
-  docs/benchmark-results.md, sections 1 and 2.
+  docs/benchmark-results.md, sections 1 and 2 (repeated runs, mean and
+  standard deviation, three buffer-pool traces).
 
 ## How it fits together
 
@@ -49,5 +50,15 @@ resolves rids through this path.
 The storage tests cover persistence across restart for both layouts,
 buffer pool eviction order and write-back for both policies, and the
 page-read difference between row and columnar projection.
+
+## Limits
+
+* Values: 64-bit `int`, `float`, `str`. NULL is rejected. Text over 2,000
+  UTF-8 bytes, or any record too large for one page, goes to the object
+  store.
+* Insert and read only (no UPDATE or DELETE in this milestone).
+* Columnar inserts are about 20x slower than row inserts because every
+  insert rewrites the tail page of each column; columnar scans of a few
+  columns are about 2x faster and read far fewer pages.
 
 Benchmarks: docs/benchmark-results.md (sections 1 and 2).
