@@ -1,37 +1,581 @@
 {
+  "machine": {
+    "os": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+    "logical_cpus": 1,
+    "seed": 2026,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "concurrency": "single thread"
+  },
+  "parameters": {
+    "index_entries": 20000,
+    "point_probes": 5000,
+    "range_probes": 500,
+    "mix_ops": 10000,
+    "table_rows": 3000,
+    "query_probes": 100,
+    "query_mix_ops": 200,
+    "lsm_memtable_limit": 4096
+  },
   "structures": {
-    "entries": 20000,
-    "build_ms": {
-      "btree": 1331.3,
-      "lsm": 39.9
+    "btree": {
+      "build_ms": {
+        "mean": 1076.82,
+        "stdev": 4.36,
+        "median": 1076.53,
+        "p95": 1083.89,
+        "min": 1072.45,
+        "max": 1083.89,
+        "n": 5
+      },
+      "index_size_kb": {
+        "mean": 260.0,
+        "stdev": 0.0,
+        "median": 260.0,
+        "p95": 260.0,
+        "min": 260.0,
+        "max": 260.0,
+        "n": 5
+      },
+      "point_median_us": {
+        "mean": 30.19,
+        "stdev": 0.1,
+        "median": 30.23,
+        "p95": 30.31,
+        "min": 30.08,
+        "max": 30.31,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 38.07,
+        "stdev": 0.2,
+        "median": 38.01,
+        "p95": 38.3,
+        "min": 37.83,
+        "max": 38.3,
+        "n": 5
+      },
+      "point_total_ms": {
+        "mean": 152.84,
+        "stdev": 0.67,
+        "median": 153.1,
+        "p95": 153.53,
+        "min": 152.04,
+        "max": 153.53,
+        "n": 5
+      },
+      "range_total_ms": {
+        "mean": 16.04,
+        "stdev": 0.35,
+        "median": 15.9,
+        "p95": 16.65,
+        "min": 15.83,
+        "max": 16.65,
+        "n": 5
+      }
     },
-    "point_lookups": {
-      "probes": 5000,
-      "btree_ms": 179.1,
-      "lsm_ms": 2175.2
-    },
-    "range_lookups": {
-      "probes": 500,
-      "btree_ms": 21.3
+    "lsm": {
+      "build_ms": {
+        "mean": 40.2,
+        "stdev": 3.28,
+        "median": 39.93,
+        "p95": 44.28,
+        "min": 36.83,
+        "max": 44.28,
+        "n": 5
+      },
+      "index_size_kb": {
+        "mean": 251.25,
+        "stdev": 0.0,
+        "median": 251.25,
+        "p95": 251.25,
+        "min": 251.25,
+        "max": 251.25,
+        "n": 5
+      },
+      "point_median_us": {
+        "mean": 1.03,
+        "stdev": 0.02,
+        "median": 1.03,
+        "p95": 1.05,
+        "min": 1.01,
+        "max": 1.05,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 1.26,
+        "stdev": 0.1,
+        "median": 1.31,
+        "p95": 1.37,
+        "min": 1.16,
+        "max": 1.37,
+        "n": 5
+      },
+      "point_total_ms": {
+        "mean": 11.02,
+        "stdev": 1.7,
+        "median": 10.11,
+        "p95": 13.1,
+        "min": 9.38,
+        "max": 13.1,
+        "n": 5
+      },
+      "range_total_ms": {
+        "mean": 1.57,
+        "stdev": 0.15,
+        "median": 1.62,
+        "p95": 1.77,
+        "min": 1.41,
+        "max": 1.77,
+        "n": 5
+      }
     }
   },
-  "query_layer": {
-    "table_rows": 5000,
-    "per_mode": {
-      "full_scan": {
-        "probes": 50,
-        "avg_pages_read": 30.0,
-        "total_ms": 364.7
+  "lsm_read_amplification": {
+    "memtable_20000": {
+      "runs": {
+        "mean": 1,
+        "stdev": 0.0,
+        "median": 1,
+        "p95": 1,
+        "min": 1,
+        "max": 1,
+        "n": 5
       },
+      "point_median_us": {
+        "mean": 0.95,
+        "stdev": 0.01,
+        "median": 0.95,
+        "p95": 0.96,
+        "min": 0.94,
+        "max": 0.96,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 1.18,
+        "stdev": 0.04,
+        "median": 1.19,
+        "p95": 1.22,
+        "min": 1.11,
+        "max": 1.22,
+        "n": 5
+      }
+    },
+    "memtable_2000": {
+      "runs": {
+        "mean": 10,
+        "stdev": 0.0,
+        "median": 10,
+        "p95": 10,
+        "min": 10,
+        "max": 10,
+        "n": 5
+      },
+      "point_median_us": {
+        "mean": 5.03,
+        "stdev": 0.11,
+        "median": 5.01,
+        "p95": 5.21,
+        "min": 4.92,
+        "max": 5.21,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 5.7,
+        "stdev": 0.18,
+        "median": 5.66,
+        "p95": 6.01,
+        "min": 5.51,
+        "max": 6.01,
+        "n": 5
+      }
+    },
+    "memtable_500": {
+      "runs": {
+        "mean": 40,
+        "stdev": 0.0,
+        "median": 40,
+        "p95": 40,
+        "min": 40,
+        "max": 40,
+        "n": 5
+      },
+      "point_median_us": {
+        "mean": 16.93,
+        "stdev": 0.1,
+        "median": 16.93,
+        "p95": 17.03,
+        "min": 16.8,
+        "max": 17.03,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 18.49,
+        "stdev": 0.15,
+        "median": 18.53,
+        "p95": 18.64,
+        "min": 18.33,
+        "max": 18.64,
+        "n": 5
+      }
+    },
+    "memtable_100": {
+      "runs": {
+        "mean": 200,
+        "stdev": 0.0,
+        "median": 200,
+        "p95": 200,
+        "min": 200,
+        "max": 200,
+        "n": 5
+      },
+      "point_median_us": {
+        "mean": 68.51,
+        "stdev": 0.34,
+        "median": 68.48,
+        "p95": 69.07,
+        "min": 68.18,
+        "max": 69.07,
+        "n": 5
+      },
+      "point_p95_us": {
+        "mean": 76.73,
+        "stdev": 0.94,
+        "median": 76.74,
+        "p95": 77.61,
+        "min": 75.28,
+        "max": 77.61,
+        "n": 5
+      }
+    }
+  },
+  "structure_mixes": {
+    "read_heavy_95_5": {
       "btree": {
-        "probes": 50,
-        "avg_pages_read": 0.58,
-        "total_ms": 4.7
+        "ops_per_s": {
+          "mean": 30103.72,
+          "stdev": 288.04,
+          "median": 30036.6,
+          "p95": 30581.1,
+          "min": 29880.17,
+          "max": 30581.1,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 332.21,
+          "stdev": 3.15,
+          "median": 332.93,
+          "p95": 334.67,
+          "min": 327.0,
+          "max": 334.67,
+          "n": 5
+        }
       },
       "lsm": {
-        "probes": 50,
-        "avg_pages_read": 0.58,
-        "total_ms": 10.0
+        "ops_per_s": {
+          "mean": 182162.83,
+          "stdev": 7208.49,
+          "median": 186086.77,
+          "p95": 188502.69,
+          "min": 171390.64,
+          "max": 188502.69,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 54.97,
+          "stdev": 2.23,
+          "median": 53.74,
+          "p95": 58.35,
+          "min": 53.05,
+          "max": 58.35,
+          "n": 5
+        }
+      }
+    },
+    "write_heavy_5_95": {
+      "btree": {
+        "ops_per_s": {
+          "mean": 18116.46,
+          "stdev": 94.84,
+          "median": 18176.3,
+          "p95": 18199.32,
+          "min": 17996.92,
+          "max": 18199.32,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 552.0,
+          "stdev": 2.9,
+          "median": 550.17,
+          "p95": 555.65,
+          "min": 549.47,
+          "max": 555.65,
+          "n": 5
+        }
+      },
+      "lsm": {
+        "ops_per_s": {
+          "mean": 238988.38,
+          "stdev": 18127.68,
+          "median": 234316.98,
+          "p95": 270354.28,
+          "min": 225825.79,
+          "max": 270354.28,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 42.02,
+          "stdev": 2.94,
+          "median": 42.68,
+          "p95": 44.28,
+          "min": 36.99,
+          "max": 44.28,
+          "n": 5
+        }
+      }
+    }
+  },
+  "query_layer_point": {
+    "full_scan": {
+      "avg_pages_read": {
+        "mean": 18.0,
+        "stdev": 0.0,
+        "median": 18.0,
+        "p95": 18.0,
+        "min": 18.0,
+        "max": 18.0,
+        "n": 5
+      },
+      "median_ms_per_query": {
+        "mean": 4.45,
+        "stdev": 0.04,
+        "median": 4.43,
+        "p95": 4.52,
+        "min": 4.43,
+        "max": 4.52,
+        "n": 5
+      },
+      "p95_ms_per_query": {
+        "mean": 4.65,
+        "stdev": 0.24,
+        "median": 4.54,
+        "p95": 5.08,
+        "min": 4.5,
+        "max": 5.08,
+        "n": 5
+      },
+      "queries_per_s": {
+        "mean": 221.26,
+        "stdev": 3.16,
+        "median": 221.6,
+        "p95": 224.53,
+        "min": 216.19,
+        "max": 224.53,
+        "n": 5
+      }
+    },
+    "btree": {
+      "avg_pages_read": {
+        "mean": 0.56,
+        "stdev": 0.0,
+        "median": 0.56,
+        "p95": 0.56,
+        "min": 0.56,
+        "max": 0.56,
+        "n": 5
+      },
+      "median_ms_per_query": {
+        "mean": 0.09,
+        "stdev": 0.0,
+        "median": 0.09,
+        "p95": 0.09,
+        "min": 0.09,
+        "max": 0.09,
+        "n": 5
+      },
+      "p95_ms_per_query": {
+        "mean": 0.11,
+        "stdev": 0.0,
+        "median": 0.1,
+        "p95": 0.11,
+        "min": 0.1,
+        "max": 0.11,
+        "n": 5
+      },
+      "queries_per_s": {
+        "mean": 10959.71,
+        "stdev": 46.11,
+        "median": 10972.27,
+        "p95": 11016.16,
+        "min": 10909.33,
+        "max": 11016.16,
+        "n": 5
+      }
+    },
+    "lsm": {
+      "avg_pages_read": {
+        "mean": 0.56,
+        "stdev": 0.0,
+        "median": 0.56,
+        "p95": 0.56,
+        "min": 0.56,
+        "max": 0.56,
+        "n": 5
+      },
+      "median_ms_per_query": {
+        "mean": 0.07,
+        "stdev": 0.0,
+        "median": 0.07,
+        "p95": 0.07,
+        "min": 0.07,
+        "max": 0.07,
+        "n": 5
+      },
+      "p95_ms_per_query": {
+        "mean": 0.08,
+        "stdev": 0.0,
+        "median": 0.08,
+        "p95": 0.09,
+        "min": 0.08,
+        "max": 0.09,
+        "n": 5
+      },
+      "queries_per_s": {
+        "mean": 12758.39,
+        "stdev": 514.2,
+        "median": 12860.94,
+        "p95": 13187.18,
+        "min": 11877.7,
+        "max": 13187.18,
+        "n": 5
+      }
+    }
+  },
+  "query_layer_mixes": {
+    "read_heavy_95_5": {
+      "full_scan": {
+        "ops_per_s": {
+          "mean": 224.47,
+          "stdev": 0.7,
+          "median": 224.76,
+          "p95": 224.97,
+          "min": 223.67,
+          "max": 224.97,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 891.01,
+          "stdev": 2.78,
+          "median": 889.84,
+          "p95": 894.18,
+          "min": 889.0,
+          "max": 894.18,
+          "n": 3
+        }
+      },
+      "btree": {
+        "ops_per_s": {
+          "mean": 10326.92,
+          "stdev": 217.85,
+          "median": 10450.51,
+          "p95": 10454.88,
+          "min": 10075.38,
+          "max": 10454.88,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 19.37,
+          "stdev": 0.41,
+          "median": 19.14,
+          "p95": 19.85,
+          "min": 19.13,
+          "max": 19.85,
+          "n": 3
+        }
+      },
+      "lsm": {
+        "ops_per_s": {
+          "mean": 12974.6,
+          "stdev": 57.46,
+          "median": 12975.03,
+          "p95": 13031.85,
+          "min": 12916.94,
+          "max": 13031.85,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 15.41,
+          "stdev": 0.07,
+          "median": 15.41,
+          "p95": 15.48,
+          "min": 15.35,
+          "max": 15.48,
+          "n": 3
+        }
+      }
+    },
+    "write_heavy_5_95": {
+      "full_scan": {
+        "ops_per_s": {
+          "mean": 3666.4,
+          "stdev": 3.28,
+          "median": 3667.82,
+          "p95": 3668.73,
+          "min": 3662.65,
+          "max": 3668.73,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 54.55,
+          "stdev": 0.05,
+          "median": 54.53,
+          "p95": 54.61,
+          "min": 54.51,
+          "max": 54.61,
+          "n": 3
+        }
+      },
+      "btree": {
+        "ops_per_s": {
+          "mean": 6311.66,
+          "stdev": 94.76,
+          "median": 6352.79,
+          "p95": 6378.91,
+          "min": 6203.28,
+          "max": 6378.91,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 31.69,
+          "stdev": 0.48,
+          "median": 31.48,
+          "p95": 32.24,
+          "min": 31.35,
+          "max": 32.24,
+          "n": 3
+        }
+      },
+      "lsm": {
+        "ops_per_s": {
+          "mean": 9215.09,
+          "stdev": 488.36,
+          "median": 9489.94,
+          "p95": 9504.1,
+          "min": 8651.24,
+          "max": 9504.1,
+          "n": 3
+        },
+        "elapsed_ms": {
+          "mean": 21.75,
+          "stdev": 1.19,
+          "median": 21.07,
+          "p95": 23.12,
+          "min": 21.04,
+          "max": 23.12,
+          "n": 3
+        }
       }
     }
   }
