@@ -31,14 +31,16 @@ class RowPage:
     """
 
     def __init__(self):
-        self.records = []  # list of bytes
+        self.records = []   # list of bytes
+        self.used = _ROW_HDR  # bytes occupied so far
 
     def insert(self, record: bytes):
         """Append a record. Returns slot index, or None when the page is full."""
         needed = 2 + len(record)
-        if _ROW_HDR + sum(2 + len(r) for r in self.records) + needed > PAGE_SIZE:
+        if self.used + needed > PAGE_SIZE:
             return None
         self.records.append(record)
+        self.used += needed
         return len(self.records) - 1
 
     def get(self, slot: int) -> bytes:
@@ -69,6 +71,7 @@ class RowPage:
             off += 2
             page.records.append(bytes(data[off:off + ln]))
             off += ln
+        page.used = off
         return page
 
 
@@ -80,6 +83,7 @@ class ColumnPage:
             raise ValueError(f"unsupported column type: {col_type}")
         self.col_type = col_type
         self.values = []
+        self.used = _COL_HDR  # bytes occupied so far
 
     def _encoded_len(self, value) -> int:
         if self.col_type == "str":
@@ -88,10 +92,11 @@ class ColumnPage:
 
     def insert(self, value):
         """Append a value. Returns its index, or None when the page is full."""
-        used = _COL_HDR + sum(self._encoded_len(v) for v in self.values)
-        if used + self._encoded_len(value) > PAGE_SIZE:
+        needed = self._encoded_len(value)
+        if self.used + needed > PAGE_SIZE:
             return None
         self.values.append(value)
+        self.used += needed
         return len(self.values) - 1
 
     def to_bytes(self) -> bytes:
@@ -135,4 +140,5 @@ class ColumnPage:
                 v = data[off:off + ln].decode("utf-8")
                 off += ln
             page.values.append(v)
+        page.used = off
         return page
