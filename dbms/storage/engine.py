@@ -17,8 +17,7 @@ from ..object_storage import ObjectStore
 from .buffer_pool import BufferPool
 from .page import PAGE_SIZE, ColumnPage, RowPage, _ROW_HDR
 
-OBJ_MARKER = "__obj__"            # marker key inside row records
-COL_OBJ_PREFIX = "\x00__obj__:"    # marker prefix inside columnar string pages
+OBJ_PREFIX = "\x00__obj__:"        # a stored text that starts like this is an object reference
 DEFAULT_OBJECT_THRESHOLD = 2000   # UTF-8 bytes; longer strings go to object storage
 _MAX_ROW_BLOB = PAGE_SIZE - _ROW_HDR - 2   # largest record one row page can hold
 _INT64 = 2 ** 63
@@ -29,7 +28,7 @@ class StorageEngine:
                  encryption_hook=None, object_threshold=DEFAULT_OBJECT_THRESHOLD):
         self.root = root
         os.makedirs(root, exist_ok=True)
-        self.object_threshold = object_threshold
+        self.object_threshold = min(object_threshold, 2000)  # a text must fit a page cell
         self.hook = encryption_hook or NoEncryption()
         self.pool = BufferPool(buffer_capacity, policy)
         self.pool.attach_io(self._load_page, self._write_page)
@@ -101,7 +100,7 @@ class StorageEngine:
     def tables(self):
         return [fn[:-10] for fn in os.listdir(self.root) if fn.endswith(".meta.json")]
 
-    # ---------------- record encoding ----------------------------------
+    # ---------------- checking and encoding values ---------------------
 
     def _validate(self, meta, record):
         """Reject values the page formats cannot store, before any write."""
@@ -120,53 +119,67 @@ class StorageEngine:
             elif not isinstance(v, str):
                 raise ValueError(f"column {col} needs text, got {v!r}")
 
-    def _offload(self, text):
-        return {OBJ_MARKER: self.objects.put(text.encode("utf-8"))}
+    # A long text is saved in the object store and the page keeps only a short
+    # reference string that starts with OBJ_PREFIX. The same two helpers are
+    # used by the row layout and by the columnar layout.
+
+    def _to_cell(self, value):
+        """What goes into the page for this value."""
+        if isinstance(value, str):
+            too_long = len(value.encode("utf-8")) > self.object_threshold
+            if too_long or value.startswith(OBJ_PREFIX):  # a user text that looks like a reference is stored too
+                return OBJ_PREFIX + self.objects.put(value.encode("utf-8"))
+        return value
+
+    def _from_cell(self, cell):
+        """The real value for what is stored in the page."""
+        if isinstance(cell, str) and cell.startswith(OBJ_PREFIX):
+            return self.objects.get(cell[len(OBJ_PREFIX):]).decode("utf-8")
+        return cell
 
     def _encode_record(self, meta, record):
-        values = {}
-        for col, ctype in meta["schema"]:
-            v = record[col]
-            if isinstance(v, str) and len(v.encode("utf-8")) > min(self.object_threshold, 2000):
-                v = self._offload(v)
-            values[col] = v
-        ordered = [values[c] for c, _ in meta["schema"]]
-        blob = pickle.dumps(ordered, protocol=4)
-        # a record must fit one page: offload the longest strings until it does
+        """Row layout: the whole record as one pickled list of cells."""
+        cells = [self._to_cell(record[col]) for col, _ in meta["schema"]]
+        blob = pickle.dumps(cells, protocol=4)
+        # A record must fit in one page. If it does not, move the longest
+        # texts to the object store, one by one, until it fits.
         while len(blob) > _MAX_ROW_BLOB:
-            cand = [(len(v), c) for c, v in values.items() if isinstance(v, str)]
-            if not cand:
+            texts = [(len(c), i) for i, c in enumerate(cells)
+                     if isinstance(c, str) and not c.startswith(OBJ_PREFIX)]
+            if not texts:
                 raise ValueError("record is too large for one page even with "
                                  "oversized text moved to object storage")
-            _, c = max(cand)
-            values[c] = self._offload(values[c])
-            ordered = [values[c2] for c2, _ in meta["schema"]]
-            blob = pickle.dumps(ordered, protocol=4)
+            _, i = max(texts)
+            cells[i] = OBJ_PREFIX + self.objects.put(cells[i].encode("utf-8"))
+            blob = pickle.dumps(cells, protocol=4)
         return blob
 
     def _decode_record(self, meta, blob):
-        values = pickle.loads(blob)
-        record = {}
-        for (col, _), v in zip(meta["schema"], values):
-            if isinstance(v, dict) and OBJ_MARKER in v:
-                v = self.objects.get(v[OBJ_MARKER]).decode("utf-8")
-            record[col] = v
-        return record
-
-    def _encode_value(self, v):
-        """Columnar string cell: oversized (or marker-lookalike) text goes to
-        object storage and the page keeps a short string reference."""
-        if isinstance(v, str) and (len(v.encode("utf-8")) > min(self.object_threshold, 2000)
-                                   or v.startswith(COL_OBJ_PREFIX)):
-            return COL_OBJ_PREFIX + self.objects.put(v.encode("utf-8"))
-        return v
-
-    def _decode_value(self, v):
-        if isinstance(v, str) and v.startswith(COL_OBJ_PREFIX):
-            return self.objects.get(v[len(COL_OBJ_PREFIX):]).decode("utf-8")
-        return v
+        cells = pickle.loads(blob)
+        return {col: self._from_cell(c) for (col, _), c in zip(meta["schema"], cells)}
 
     # ---------------- writes -------------------------------------------
+
+    def _save_page(self, path, pno, page):
+        """Put the page into the buffer pool and mark it dirty."""
+        self.pool.get((path, pno))[:] = page.to_bytes()
+        self.pool.mark_dirty((path, pno))
+
+    def _append_to_last_page(self, path, page_count, page_class, new_page, item):
+        """Add item to the last page; start a new page when it is full.
+        Returns (page number, slot)."""
+        if page_count > 0:
+            pno = page_count - 1
+            page = page_class.from_bytes(bytes(self.pool.get((path, pno))))
+            slot = page.insert(item)
+            if slot is not None:
+                self._save_page(path, pno, page)
+                return pno, slot
+        pno = page_count
+        page = new_page()
+        slot = page.insert(item)
+        self._save_page(path, pno, page)
+        return pno, slot
 
     def insert(self, table, record):
         """Append a record. Returns its row id (rid)."""
@@ -181,49 +194,35 @@ class StorageEngine:
 
     def _insert_row(self, table, meta, record):
         blob = self._encode_record(meta, record)
-        path = self._rows_path(table)
-        pno = meta["row_pages"] - 1
-        page = None
-        if pno >= 0:
-            page = RowPage.from_bytes(bytes(self.pool.get((path, pno))))
-            slot = page.insert(blob)
-            if slot is not None:
-                self.pool.get((path, pno))[:] = page.to_bytes()
-                self.pool.mark_dirty((path, pno))
-                return (pno << 20) | slot
-        # need a fresh page
-        pno = meta["row_pages"]
-        meta["row_pages"] += 1
-        page = RowPage()
-        slot = page.insert(blob)
-        self.pool.get((path, pno))[:] = page.to_bytes()
-        self.pool.mark_dirty((path, pno))
-        return (pno << 20) | slot
+        pno, slot = self._append_to_last_page(
+            self._rows_path(table), meta["row_pages"], RowPage, RowPage, blob)
+        meta["row_pages"] = max(meta["row_pages"], pno + 1)
+        return (pno << 20) | slot      # rid = page number and slot packed together
 
     def _insert_columnar(self, table, meta, record):
-        ordinal = meta["count"]
-        for col, _ in meta["schema"]:
-            path = self._col_path(table, col)
-            counts = meta["col_pages"][col]
-            value = self._encode_value(record[col])
-            col_type = dict(meta["schema"])[col]
-            placed = False
-            if counts:
-                pno = len(counts) - 1
-                page = ColumnPage.from_bytes(bytes(self.pool.get((path, pno))))
-                if page.insert(value) is not None:
-                    counts[pno] += 1
-                    self.pool.get((path, pno))[:] = page.to_bytes()
-                    self.pool.mark_dirty((path, pno))
-                    placed = True
-            if not placed:
-                pno = len(counts)
-                page = ColumnPage(col_type)
-                page.insert(value)
+        rid = meta["count"]            # rid = position of the record
+        for col, ctype in meta["schema"]:
+            counts = meta["col_pages"][col]   # number of values on each page
+            pno, _ = self._append_to_last_page(
+                self._col_path(table, col), len(counts), ColumnPage,
+                lambda: ColumnPage(ctype), self._to_cell(record[col]))
+            if pno == len(counts):
                 counts.append(1)
-                self.pool.get((path, pno))[:] = page.to_bytes()
-                self.pool.mark_dirty((path, pno))
-        return ordinal
+            else:
+                counts[pno] += 1
+        return rid
+
+    def rids(self, table):
+        """All row ids of a table, in insertion order."""
+        meta = self._load_meta(table)
+        if meta["layout"] == "columnar":
+            return list(range(meta["count"]))
+        path = self._rows_path(table)
+        out = []
+        for pno in range(meta["row_pages"]):
+            page = RowPage.from_bytes(bytes(self.pool.get((path, pno))))
+            out.extend((pno << 20) | slot for slot in range(len(page.records)))
+        return out
 
     # ---------------- reads --------------------------------------------
 
@@ -246,7 +245,7 @@ class StorageEngine:
                 vals = []
                 for pno in range(len(meta["col_pages"][col])):
                     page = ColumnPage.from_bytes(bytes(self.pool.get((path, pno))))
-                    vals.extend(self._decode_value(v) for v in page.values)
+                    vals.extend(self._from_cell(v) for v in page.values)
                 cols_values.append(vals)
             for i in range(meta["count"]):
                 yield {c: vals[i] for c, vals in zip(columns, cols_values)}
@@ -268,7 +267,7 @@ class StorageEngine:
                 idx -= counts[pno]
                 pno += 1
             page = ColumnPage.from_bytes(bytes(self.pool.get((self._col_path(table, col), pno))))
-            record[col] = self._decode_value(page.values[idx])
+            record[col] = self._from_cell(page.values[idx])
         return record
 
     def count(self, table):
