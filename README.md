@@ -6,7 +6,8 @@ Zewail City of Science and Technology, Fall 2026.
 ## Team
 
 - Mohammed Essam Megahed (202301712)
-- Teammates: to be added
+- Ibrahim Atef
+- Hany Mohammed
 
 ## Milestones (per the official course project guide)
 
