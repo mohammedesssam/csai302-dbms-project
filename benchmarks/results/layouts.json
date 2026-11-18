@@ -1,29 +1,165 @@
 {
+  "machine": {
+    "os": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+    "logical_cpus": 1,
+    "seed": 2026,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "concurrency": "single thread"
+  },
   "records": 20000,
   "columns": 8,
+  "point_fetches_per_run": 300,
+  "insert_records_per_run": 3000,
   "layouts": {
     "row": {
-      "full_scan_8_cols": {
-        "rows": 20000,
-        "pages_read": 228,
-        "elapsed_ms": 49.2
+      "insert_records_per_s": {
+        "mean": 23210.78,
+        "stdev": 36.95,
+        "median": 23218.44,
+        "p95": 23242.86,
+        "min": 23150.97,
+        "max": 23242.86,
+        "n": 5
       },
-      "projection_2_cols": {
-        "rows": 20000,
-        "pages_read": 228,
-        "elapsed_ms": 44.3
+      "disk_kb_per_1000_records": {
+        "mean": 41.33,
+        "stdev": 0.0,
+        "median": 41.33,
+        "p95": 41.33,
+        "min": 41.33,
+        "max": 41.33,
+        "n": 5
+      },
+      "scan_8_cols_ms": {
+        "mean": 48.82,
+        "stdev": 0.52,
+        "median": 48.59,
+        "p95": 49.7,
+        "min": 48.44,
+        "max": 49.7,
+        "n": 5
+      },
+      "scan_8_cols_pages_read": {
+        "mean": 228,
+        "stdev": 0.0,
+        "median": 228,
+        "p95": 228,
+        "min": 228,
+        "max": 228,
+        "n": 5
+      },
+      "scan_2_cols_ms": {
+        "mean": 43.89,
+        "stdev": 0.15,
+        "median": 43.84,
+        "p95": 44.14,
+        "min": 43.76,
+        "max": 44.14,
+        "n": 5
+      },
+      "scan_2_cols_pages_read": {
+        "mean": 228,
+        "stdev": 0.0,
+        "median": 228,
+        "p95": 228,
+        "min": 228,
+        "max": 228,
+        "n": 5
+      },
+      "fetch_median_ms": {
+        "mean": 0.03,
+        "stdev": 0.0,
+        "median": 0.03,
+        "p95": 0.03,
+        "min": 0.03,
+        "max": 0.03,
+        "n": 5
+      },
+      "fetch_p95_ms": {
+        "mean": 0.04,
+        "stdev": 0.0,
+        "median": 0.04,
+        "p95": 0.04,
+        "min": 0.04,
+        "max": 0.04,
+        "n": 5
       }
     },
     "columnar": {
-      "full_scan_8_cols": {
-        "rows": 20000,
-        "pages_read": 320,
-        "elapsed_ms": 68.5
+      "insert_records_per_s": {
+        "mean": 1033.72,
+        "stdev": 5.95,
+        "median": 1030.77,
+        "p95": 1043.83,
+        "min": 1029.19,
+        "max": 1043.83,
+        "n": 5
       },
-      "projection_2_cols": {
-        "rows": 20000,
-        "pages_read": 80,
-        "elapsed_ms": 20.5
+      "disk_kb_per_1000_records": {
+        "mean": 64.0,
+        "stdev": 0.0,
+        "median": 64.0,
+        "p95": 64.0,
+        "min": 64.0,
+        "max": 64.0,
+        "n": 5
+      },
+      "scan_8_cols_ms": {
+        "mean": 66.57,
+        "stdev": 1.33,
+        "median": 66.33,
+        "p95": 68.74,
+        "min": 65.13,
+        "max": 68.74,
+        "n": 5
+      },
+      "scan_8_cols_pages_read": {
+        "mean": 320,
+        "stdev": 0.0,
+        "median": 320,
+        "p95": 320,
+        "min": 320,
+        "max": 320,
+        "n": 5
+      },
+      "scan_2_cols_ms": {
+        "mean": 21.16,
+        "stdev": 0.48,
+        "median": 21.03,
+        "p95": 21.99,
+        "min": 20.8,
+        "max": 21.99,
+        "n": 5
+      },
+      "scan_2_cols_pages_read": {
+        "mean": 80,
+        "stdev": 0.0,
+        "median": 80,
+        "p95": 80,
+        "min": 80,
+        "max": 80,
+        "n": 5
+      },
+      "fetch_median_ms": {
+        "mean": 0.81,
+        "stdev": 0.0,
+        "median": 0.81,
+        "p95": 0.82,
+        "min": 0.81,
+        "max": 0.82,
+        "n": 5
+      },
+      "fetch_p95_ms": {
+        "mean": 0.85,
+        "stdev": 0.01,
+        "median": 0.84,
+        "p95": 0.86,
+        "min": 0.84,
+        "max": 0.86,
+        "n": 5
       }
     }
   }
