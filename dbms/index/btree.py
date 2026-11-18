@@ -18,7 +18,32 @@ from ..storage.page import PAGE_SIZE
 _SIZE_LIMIT = PAGE_SIZE - 64
 
 
+class Node:
+    """One tree node = one page.
+    leaf: keys are (key, rid) entries and next_page is the right sibling.
+    internal: children[i] holds entries smaller than keys[i]; len(children) == len(keys) + 1."""
+
+    def __init__(self, leaf, keys=None, children=None, next_page=None):
+        self.leaf = leaf
+        self.keys = keys or []
+        self.children = children or []
+        self.next_page = next_page
+
+    def to_tuple(self):
+        if self.leaf:
+            return (True, self.keys, [], self.next_page)
+        return (False, self.keys, self.children)
+
+    @classmethod
+    def from_tuple(cls, t):
+        if t[0]:
+            return cls(True, t[1], next_page=t[3])
+        return cls(False, t[1], t[2])
+
+
 class BPlusTree:
+    kind = "btree"
+
     def __init__(self, path, buffer_capacity=32):
         self.path = path
         self.meta_path = path + ".json"
@@ -54,10 +79,10 @@ class BPlusTree:
     def _read_node(self, pno):
         raw = bytes(self.pool.get(pno))
         ln = int.from_bytes(raw[0:4], "little")
-        return pickle.loads(raw[4:4 + ln])
+        return Node.from_tuple(pickle.loads(raw[4:4 + ln]))
 
     def _write_node(self, pno, node):
-        blob = pickle.dumps(node, protocol=4)
+        blob = pickle.dumps(node.to_tuple(), protocol=4)
         if len(blob) > _SIZE_LIMIT:
             raise OverflowError("node does not fit a page")
         buf = bytearray(PAGE_SIZE)
@@ -67,112 +92,94 @@ class BPlusTree:
         self.pool.mark_dirty(pno)
 
     def _node_size(self, node):
-        return len(pickle.dumps(node, protocol=4))
+        return len(pickle.dumps(node.to_tuple(), protocol=4))
 
     def _new_page(self):
         pno = self.next_page
         self.next_page += 1
         return pno
 
-    @staticmethod
-    def _leaf(keys=None, values=None, nxt=None):
-        return (True, keys or [], values or [], nxt)
-
-    @staticmethod
-    def _internal(keys=None, children=None):
-        return (False, keys or [], children or [])
-
     # ---------- insert ----------
 
     def insert(self, key, rid):
+        """Add one (key, rid) entry. A root split makes the tree one level taller."""
         entry = (key, rid)
         if self.root is None:
-            pno = self._new_page()
-            self._write_node(pno, self._leaf([(key, rid)], []))
-            self.root = pno
+            self.root = self._new_page()
+            self._write_node(self.root, Node(True, [entry]))
             return
         split = self._insert(self.root, entry)
         if split:
-            promoted, right = split
-            new_root = self._new_page()
-            self._write_node(new_root, self._internal([promoted], [self.root, right]))
-            self.root = new_root
+            separator, right_page = split
+            old_root = self.root
+            self.root = self._new_page()
+            self._write_node(self.root, Node(False, [separator], [old_root, right_page]))
 
     def _insert(self, pno, entry):
+        """Insert below page pno. Returns (separator, new right page) if pno split, else None."""
         node = self._read_node(pno)
-        if node[0]:  # leaf
-            _, keys, values, nxt = node
-            i = bisect.bisect_left(keys, entry)
-            if i < len(keys) and keys[i] == entry:
-                return None  # identical (key, rid) already indexed
-            keys.insert(i, entry)
-            node = (True, keys, values, nxt)
-            if self._node_size(node) <= _SIZE_LIMIT:
-                self._write_node(pno, node)
+        if node.leaf:
+            i = bisect.bisect_left(node.keys, entry)
+            if i < len(node.keys) and node.keys[i] == entry:
+                return None  # this exact (key, rid) is already indexed
+            node.keys.insert(i, entry)
+        else:
+            i = bisect.bisect_right(node.keys, entry)
+            split = self._insert(node.children[i], entry)
+            if not split:
                 return None
-            mid = len(keys) // 2
-            right_pno = self._new_page()
-            right = (True, keys[mid:], [], nxt)
-            left = (True, keys[:mid], [], right_pno)
-            self._write_node(pno, left)
-            self._write_node(right_pno, right)
-            return (right[1][0], right_pno)
-        # internal
-        _, keys, children = node
-        i = bisect.bisect_right(keys, entry)
-        split = self._insert(children[i], entry)
-        if not split:
-            return None
-        promoted, right = split
-        keys = keys[:i] + [promoted] + keys[i:]
-        children = children[:i + 1] + [right] + children[i + 1:]
-        node = (False, keys, children)
+            separator, right_page = split
+            node.keys.insert(i, separator)
+            node.children.insert(i + 1, right_page)
         if self._node_size(node) <= _SIZE_LIMIT:
-            self._write_node(pno, node)
+            self._write_node(pno, node)   # still fits in the page
             return None
-        mid = len(keys) // 2
-        up = keys[mid]
-        right_pno = self._new_page()
-        left = (False, keys[:mid], children[:mid + 1])
-        right_node = (False, keys[mid + 1:], children[mid + 1:])
+        return self._split(pno, node)
+
+    def _split(self, pno, node):
+        """The node is too big for its page: move its upper half to a new page.
+        Like the lab: a leaf COPIES its separator up, an internal node PUSHES it up."""
+        mid = len(node.keys) // 2
+        right_page = self._new_page()
+        if node.leaf:
+            right = Node(True, node.keys[mid:], next_page=node.next_page)
+            left = Node(True, node.keys[:mid], next_page=right_page)
+            separator = right.keys[0]
+        else:
+            right = Node(False, node.keys[mid + 1:], node.children[mid + 1:])
+            left = Node(False, node.keys[:mid], node.children[:mid + 1])
+            separator = node.keys[mid]
         self._write_node(pno, left)
-        self._write_node(right_pno, right_node)
-        return (up, right_pno)
+        self._write_node(right_page, right)
+        return separator, right_page
 
     # ---------- search ----------
 
     def _leaf_for(self, entry):
+        """Walk from the root down to the leaf where entry belongs."""
         pno = self.root
         if pno is None:
-            return None, None
-        while True:
-            node = self._read_node(pno)
-            if node[0]:
-                return pno, node
-            i = bisect.bisect_right(node[1], entry)
-            pno = node[2][i]
+            return None
+        node = self._read_node(pno)
+        while not node.leaf:
+            node = self._read_node(node.children[bisect.bisect_right(node.keys, entry)])
+        return node
 
     def search(self, key):
         """Equality lookup: list of rids (empty when absent)."""
         return self.range_search(key, key)
 
     def range_search(self, lo, hi):
-        """All rids whose key is in [lo, hi], following the leaf chain."""
+        """All rids whose key is in [lo, hi]: find the first leaf, then walk right."""
         out = []
-        pno, leaf = self._leaf_for((lo, -1))  # rids are >= 0
-        if leaf is None:
-            return out
+        leaf = self._leaf_for((lo, -1))  # rids are >= 0
         while leaf is not None:
-            for k, rid in leaf[1]:
-                if k < lo:
-                    continue
-                if k > hi:
+            for key, rid in leaf.keys:
+                if key > hi:
                     return out
-                out.append(rid)
-            nxt = leaf[3]
-            if nxt is None:
-                break
-            leaf = self._read_node(nxt)
+                if key >= lo:
+                    out.append(rid)
+            leaf = None if leaf.next_page is None else self._read_node(leaf.next_page)
         return out
 
     # ---------- lifecycle ----------
