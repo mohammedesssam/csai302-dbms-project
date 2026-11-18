@@ -43,8 +43,7 @@ class StorageEngine:
         with open(path, "rb") as f:
             f.seek(pno * PAGE_SIZE)
             data = f.read(PAGE_SIZE)
-        if len(data) < PAGE_SIZE:
-            data = data + bytes(PAGE_SIZE - len(data))
+        data = data.ljust(PAGE_SIZE, b"\0")  # never-written page -> zeros
         return self.hook.decrypt(data, page_id=(os.path.basename(path), pno))
 
     def _write_page(self, key, data: bytes):
