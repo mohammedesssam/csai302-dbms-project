@@ -1,9 +1,16 @@
-"""Buffer pool replacement-policy benchmark (Milestone 1 rubric evidence).
+"""Buffer pool replacement-policy benchmark (Milestone 1).
 
-Workload: 100,000 page requests over 1,000 pages where 80% of requests
-go to a 25-page hot set that fits in the 32-frame pool, and 20% are
-uniform over all pages. Each policy runs against a real 4 MB page file
-with a cold cache. LRU can keep the hot set resident; FIFO cannot.
+Three page-request traces over a real 4 MB page file (1,000 pages) and a
+32-frame pool, cold cache at the start of every run:
+
+* hot-set:   80% of requests to a 25-page hot set, 20% uniform
+* uniform:   every page equally likely (no locality; policies should tie)
+* cyclic scan: sequential scan over 40 pages with 32 frames (a known worst
+  case for both LRU and FIFO)
+
+The trace is generated once from a fixed seed so both policies see exactly
+the same requests. Hit rate, misses (= page reads from disk) and wall time
+are reported over 5 measured runs after 1 warm-up run.
 """
 import json
 import os
@@ -14,53 +21,58 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from dbms.storage.buffer_pool import BufferPool
-from dbms.storage.page import PAGE_SIZE
+from benchmarks.harness import SEED, machine_info, repeat  # noqa: E402
+from dbms.storage.buffer_pool import BufferPool  # noqa: E402
+from dbms.storage.page import PAGE_SIZE  # noqa: E402
 
 PAGES = 1000
 REQUESTS = 100_000
 CAPACITY = 32
-HOT_PAGES = 25  # fits in the pool: LRU can keep the working set resident
+HOT_PAGES = 25
+
+
+def traces():
+    rnd = random.Random(SEED)
+    hot = rnd.sample(range(PAGES), HOT_PAGES)
+    return {
+        "hot_set_80_20": [rnd.choice(hot) if rnd.random() < 0.8 else rnd.randrange(PAGES)
+                          for _ in range(REQUESTS)],
+        "uniform": [rnd.randrange(PAGES) for _ in range(REQUESTS)],
+        "cyclic_scan_40_pages": [i % 40 for i in range(REQUESTS)],
+    }
 
 
 def run(policy, path, requests):
     pool = BufferPool(CAPACITY, policy)
-    f = open(path, "rb")
-
-    def load(pno):
-        f.seek(pno * PAGE_SIZE)
-        return f.read(PAGE_SIZE)
-
-    pool.attach_io(load, lambda k, d: None)
-    t0 = time.perf_counter()
-    for pno in requests:
-        pool.get(pno)
-    elapsed = (time.perf_counter() - t0) * 1000
-    f.close()
+    with open(path, "rb") as f:
+        def load(pno):
+            f.seek(pno * PAGE_SIZE)
+            return f.read(PAGE_SIZE)
+        pool.attach_io(load, lambda k, d: None)
+        t0 = time.perf_counter()
+        for pno in requests:
+            pool.get(pno)
+        elapsed = (time.perf_counter() - t0) * 1000
     s = pool.stats()
-    s["elapsed_ms"] = round(elapsed, 1)
-    return s
+    return {"hit_rate_pct": s["hit_rate"] * 100, "page_reads": s["misses"],
+            "evictions": s["evictions"], "elapsed_ms": elapsed,
+            "requests_per_s": len(requests) / (elapsed / 1000)}
 
 
 def main():
-    random.seed(2026)
-    hot = random.sample(range(PAGES), HOT_PAGES)
-    requests = [random.choice(hot) if random.random() < 0.8 else random.randrange(PAGES)
-                for _ in range(REQUESTS)]
     with tempfile.NamedTemporaryFile(delete=False) as tmp:
         tmp.write(bytes(PAGE_SIZE) * PAGES)
         path = tmp.name
     try:
         results = {
-            "workload": {
-                "pages": PAGES,
-                "requests": REQUESTS,
-                "distribution": "80% to a 25-page hot set, 20% uniform",
-                "pool_capacity_frames": CAPACITY,
-                "page_size_bytes": PAGE_SIZE,
-            },
-            "policies": {p: run(p, path, requests) for p in ("LRU", "FIFO")},
+            "machine": machine_info(),
+            "workload": {"pages": PAGES, "requests_per_run": REQUESTS,
+                         "pool_capacity_frames": CAPACITY, "page_size_bytes": PAGE_SIZE},
+            "traces": {},
         }
+        for name, reqs in traces().items():
+            results["traces"][name] = {
+                p: repeat(lambda p=p, reqs=reqs: run(p, path, reqs)) for p in ("LRU", "FIFO")}
     finally:
         os.remove(path)
     out = os.path.join(os.path.dirname(__file__), "results", "buffer_pool.json")
