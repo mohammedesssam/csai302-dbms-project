@@ -34,6 +34,9 @@ Run the benchmarks:
     python3 benchmarks/bench_buffer_pool.py
     python3 benchmarks/bench_layouts.py
     python3 benchmarks/bench_indexes.py
+    python3 benchmarks/make_report.py   # rebuilds docs/benchmark-results.md
+
+(or `sh run_benchmarks.sh` for all of the above; allow a few minutes).
 
 Try the engine:
 
