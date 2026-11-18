@@ -1,0 +1,31 @@
+{
+  "workload": {
+    "pages": 1000,
+    "requests": 100000,
+    "distribution": "80% to a 25-page hot set, 20% uniform",
+    "pool_capacity_frames": 32,
+    "page_size_bytes": 4096
+  },
+  "policies": {
+    "LRU": {
+      "policy": "LRU",
+      "capacity": 32,
+      "hits": 68306,
+      "misses": 31694,
+      "hit_rate": 0.6831,
+      "evictions": 31662,
+      "pages_written": 0,
+      "elapsed_ms": 91.7
+    },
+    "FIFO": {
+      "policy": "FIFO",
+      "capacity": 32,
+      "hits": 57932,
+      "misses": 42068,
+      "hit_rate": 0.5793,
+      "evictions": 42036,
+      "pages_written": 0,
+      "elapsed_ms": 98.5
+    }
+  }
+}
