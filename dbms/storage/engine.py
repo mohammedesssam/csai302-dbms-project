@@ -15,10 +15,13 @@ import pickle
 from ..encryption import NoEncryption
 from ..object_storage import ObjectStore
 from .buffer_pool import BufferPool
-from .page import PAGE_SIZE, ColumnPage, RowPage
+from .page import PAGE_SIZE, ColumnPage, RowPage, _ROW_HDR
 
-OBJ_MARKER = "__obj__"
-DEFAULT_OBJECT_THRESHOLD = 2000  # chars; longer strings go to object storage
+OBJ_MARKER = "__obj__"            # marker key inside row records
+COL_OBJ_PREFIX = "\x00__obj__:"    # marker prefix inside columnar string pages
+DEFAULT_OBJECT_THRESHOLD = 2000   # UTF-8 bytes; longer strings go to object storage
+_MAX_ROW_BLOB = PAGE_SIZE - _ROW_HDR - 2   # largest record one row page can hold
+_INT64 = 2 ** 63
 
 
 class StorageEngine:
@@ -30,7 +33,8 @@ class StorageEngine:
         self.hook = encryption_hook or NoEncryption()
         self.pool = BufferPool(buffer_capacity, policy)
         self.pool.attach_io(self._load_page, self._write_page)
-        self.objects = ObjectStore(os.path.join(root, "objects"))
+        self.objects = ObjectStore(os.path.join(root, "objects"),
+                                   encryption_hook=self.hook)
         self._tables = {}  # name -> meta dict (loaded lazily)
 
     # ---------------- raw page IO (behind the buffer pool) -------------
@@ -42,14 +46,14 @@ class StorageEngine:
             data = f.read(PAGE_SIZE)
         if len(data) < PAGE_SIZE:
             data = data + bytes(PAGE_SIZE - len(data))
-        return self.hook.decrypt(data)
+        return self.hook.decrypt(data, page_id=(os.path.basename(path), pno))
 
     def _write_page(self, key, data: bytes):
         path, pno = key
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "r+b") as f:
             f.seek(pno * PAGE_SIZE)
-            f.write(self.hook.encrypt(data))
+            f.write(self.hook.encrypt(data, page_id=(os.path.basename(path), pno)))
 
     # ---------------- table metadata -----------------------------------
 
@@ -64,6 +68,8 @@ class StorageEngine:
 
     def _load_meta(self, table):
         if table not in self._tables:
+            if not os.path.exists(self._meta_path(table)):
+                raise ValueError(f"no such table: {table}")
             with open(self._meta_path(table)) as f:
                 self._tables[table] = json.load(f)
         return self._tables[table]
@@ -97,15 +103,46 @@ class StorageEngine:
 
     # ---------------- record encoding ----------------------------------
 
-    def _encode_record(self, meta, record):
-        values = []
-        for col, _ in meta["schema"]:
+    def _validate(self, meta, record):
+        """Reject values the page formats cannot store, before any write."""
+        for col, ctype in meta["schema"]:
+            if col not in record:
+                raise ValueError(f"missing column: {col}")
             v = record[col]
-            if isinstance(v, str) and len(v) > self.object_threshold:
-                oid = self.objects.put(v.encode("utf-8"))
-                v = {OBJ_MARKER: oid}
-            values.append(v)
-        return pickle.dumps(values, protocol=4)
+            if v is None:
+                raise ValueError(f"NULL is not supported (column {col})")
+            if ctype == "int":
+                if isinstance(v, bool) or not isinstance(v, int) or not -_INT64 <= v < _INT64:
+                    raise ValueError(f"column {col} needs a 64-bit integer, got {v!r}")
+            elif ctype == "float":
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    raise ValueError(f"column {col} needs a number, got {v!r}")
+            elif not isinstance(v, str):
+                raise ValueError(f"column {col} needs text, got {v!r}")
+
+    def _offload(self, text):
+        return {OBJ_MARKER: self.objects.put(text.encode("utf-8"))}
+
+    def _encode_record(self, meta, record):
+        values = {}
+        for col, ctype in meta["schema"]:
+            v = record[col]
+            if isinstance(v, str) and len(v.encode("utf-8")) > min(self.object_threshold, 2000):
+                v = self._offload(v)
+            values[col] = v
+        ordered = [values[c] for c, _ in meta["schema"]]
+        blob = pickle.dumps(ordered, protocol=4)
+        # a record must fit one page: offload the longest strings until it does
+        while len(blob) > _MAX_ROW_BLOB:
+            cand = [(len(v), c) for c, v in values.items() if isinstance(v, str)]
+            if not cand:
+                raise ValueError("record is too large for one page even with "
+                                 "oversized text moved to object storage")
+            _, c = max(cand)
+            values[c] = self._offload(values[c])
+            ordered = [values[c2] for c2, _ in meta["schema"]]
+            blob = pickle.dumps(ordered, protocol=4)
+        return blob
 
     def _decode_record(self, meta, blob):
         values = pickle.loads(blob)
@@ -117,14 +154,16 @@ class StorageEngine:
         return record
 
     def _encode_value(self, v):
-        if isinstance(v, str) and len(v) > self.object_threshold:
-            oid = self.objects.put(v.encode("utf-8"))
-            return {OBJ_MARKER: oid}
+        """Columnar string cell: oversized (or marker-lookalike) text goes to
+        object storage and the page keeps a short string reference."""
+        if isinstance(v, str) and (len(v.encode("utf-8")) > min(self.object_threshold, 2000)
+                                   or v.startswith(COL_OBJ_PREFIX)):
+            return COL_OBJ_PREFIX + self.objects.put(v.encode("utf-8"))
         return v
 
     def _decode_value(self, v):
-        if isinstance(v, dict) and OBJ_MARKER in v:
-            return self.objects.get(v[OBJ_MARKER]).decode("utf-8")
+        if isinstance(v, str) and v.startswith(COL_OBJ_PREFIX):
+            return self.objects.get(v[len(COL_OBJ_PREFIX):]).decode("utf-8")
         return v
 
     # ---------------- writes -------------------------------------------
@@ -132,6 +171,7 @@ class StorageEngine:
     def insert(self, table, record):
         """Append a record. Returns its row id (rid)."""
         meta = self._load_meta(table)
+        self._validate(meta, record)
         if meta["layout"] == "row":
             rid = self._insert_row(table, meta, record)
         else:
