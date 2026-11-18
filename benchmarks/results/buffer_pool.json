@@ -1,31 +1,308 @@
 {
+  "machine": {
+    "os": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+    "logical_cpus": 1,
+    "seed": 2026,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "concurrency": "single thread"
+  },
   "workload": {
     "pages": 1000,
-    "requests": 100000,
-    "distribution": "80% to a 25-page hot set, 20% uniform",
+    "requests_per_run": 100000,
     "pool_capacity_frames": 32,
     "page_size_bytes": 4096
   },
-  "policies": {
-    "LRU": {
-      "policy": "LRU",
-      "capacity": 32,
-      "hits": 68306,
-      "misses": 31694,
-      "hit_rate": 0.6831,
-      "evictions": 31662,
-      "pages_written": 0,
-      "elapsed_ms": 91.7
+  "traces": {
+    "hot_set_80_20": {
+      "LRU": {
+        "hit_rate_pct": {
+          "mean": 68.31,
+          "stdev": 0.0,
+          "median": 68.31,
+          "p95": 68.31,
+          "min": 68.31,
+          "max": 68.31,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 31694,
+          "stdev": 0.0,
+          "median": 31694,
+          "p95": 31694,
+          "min": 31694,
+          "max": 31694,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 31662,
+          "stdev": 0.0,
+          "median": 31662,
+          "p95": 31662,
+          "min": 31662,
+          "max": 31662,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 185.45,
+          "stdev": 2.62,
+          "median": 185.63,
+          "p95": 188.99,
+          "min": 182.59,
+          "max": 188.99,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 539311.3,
+          "stdev": 7593.81,
+          "median": 538717.75,
+          "p95": 547678.34,
+          "min": 529116.53,
+          "max": 547678.34,
+          "n": 5
+        }
+      },
+      "FIFO": {
+        "hit_rate_pct": {
+          "mean": 57.93,
+          "stdev": 0.0,
+          "median": 57.93,
+          "p95": 57.93,
+          "min": 57.93,
+          "max": 57.93,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 42068,
+          "stdev": 0.0,
+          "median": 42068,
+          "p95": 42068,
+          "min": 42068,
+          "max": 42068,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 42036,
+          "stdev": 0.0,
+          "median": 42036,
+          "p95": 42036,
+          "min": 42036,
+          "max": 42036,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 202.5,
+          "stdev": 0.76,
+          "median": 202.59,
+          "p95": 203.51,
+          "min": 201.38,
+          "max": 203.51,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 493823.32,
+          "stdev": 1863.08,
+          "median": 493615.56,
+          "p95": 496583.04,
+          "min": 491365.84,
+          "max": 496583.04,
+          "n": 5
+        }
+      }
     },
-    "FIFO": {
-      "policy": "FIFO",
-      "capacity": 32,
-      "hits": 57932,
-      "misses": 42068,
-      "hit_rate": 0.5793,
-      "evictions": 42036,
-      "pages_written": 0,
-      "elapsed_ms": 98.5
+    "uniform": {
+      "LRU": {
+        "hit_rate_pct": {
+          "mean": 3.27,
+          "stdev": 0.0,
+          "median": 3.27,
+          "p95": 3.27,
+          "min": 3.27,
+          "max": 3.27,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 96726,
+          "stdev": 0.0,
+          "median": 96726,
+          "p95": 96726,
+          "min": 96726,
+          "max": 96726,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 96694,
+          "stdev": 0.0,
+          "median": 96694,
+          "p95": 96694,
+          "min": 96694,
+          "max": 96694,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 457.31,
+          "stdev": 3.6,
+          "median": 458.01,
+          "p95": 461.74,
+          "min": 452.85,
+          "max": 461.74,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 218681.41,
+          "stdev": 1724.27,
+          "median": 218334.81,
+          "p95": 220824.33,
+          "min": 216572.69,
+          "max": 220824.33,
+          "n": 5
+        }
+      },
+      "FIFO": {
+        "hit_rate_pct": {
+          "mean": 3.27,
+          "stdev": 0.0,
+          "median": 3.27,
+          "p95": 3.27,
+          "min": 3.27,
+          "max": 3.27,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 96732,
+          "stdev": 0.0,
+          "median": 96732,
+          "p95": 96732,
+          "min": 96732,
+          "max": 96732,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 96700,
+          "stdev": 0.0,
+          "median": 96700,
+          "p95": 96700,
+          "min": 96700,
+          "max": 96700,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 425.52,
+          "stdev": 4.48,
+          "median": 426.6,
+          "p95": 430.8,
+          "min": 420.28,
+          "max": 430.8,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 235027.95,
+          "stdev": 2477.33,
+          "median": 234411.91,
+          "p95": 237937.07,
+          "min": 232125.66,
+          "max": 237937.07,
+          "n": 5
+        }
+      }
+    },
+    "cyclic_scan_40_pages": {
+      "LRU": {
+        "hit_rate_pct": {
+          "mean": 0.0,
+          "stdev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 100000,
+          "stdev": 0.0,
+          "median": 100000,
+          "p95": 100000,
+          "min": 100000,
+          "max": 100000,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 99968,
+          "stdev": 0.0,
+          "median": 99968,
+          "p95": 99968,
+          "min": 99968,
+          "max": 99968,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 431.99,
+          "stdev": 2.17,
+          "median": 431.45,
+          "p95": 435.67,
+          "min": 430.02,
+          "max": 435.67,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 231491.98,
+          "stdev": 1157.92,
+          "median": 231779.01,
+          "p95": 232548.54,
+          "min": 229529.16,
+          "max": 232548.54,
+          "n": 5
+        }
+      },
+      "FIFO": {
+        "hit_rate_pct": {
+          "mean": 0.0,
+          "stdev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 5
+        },
+        "page_reads": {
+          "mean": 100000,
+          "stdev": 0.0,
+          "median": 100000,
+          "p95": 100000,
+          "min": 100000,
+          "max": 100000,
+          "n": 5
+        },
+        "evictions": {
+          "mean": 99968,
+          "stdev": 0.0,
+          "median": 99968,
+          "p95": 99968,
+          "min": 99968,
+          "max": 99968,
+          "n": 5
+        },
+        "elapsed_ms": {
+          "mean": 398.39,
+          "stdev": 4.45,
+          "median": 398.47,
+          "p95": 405.18,
+          "min": 393.2,
+          "max": 405.18,
+          "n": 5
+        },
+        "requests_per_s": {
+          "mean": 251036.83,
+          "stdev": 2791.72,
+          "median": 250961.28,
+          "p95": 254325.58,
+          "min": 246802.51,
+          "max": 254325.58,
+          "n": 5
+        }
+      }
     }
   }
 }
