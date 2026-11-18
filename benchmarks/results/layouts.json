@@ -1,0 +1,30 @@
+{
+  "records": 20000,
+  "columns": 8,
+  "layouts": {
+    "row": {
+      "full_scan_8_cols": {
+        "rows": 20000,
+        "pages_read": 228,
+        "elapsed_ms": 49.2
+      },
+      "projection_2_cols": {
+        "rows": 20000,
+        "pages_read": 228,
+        "elapsed_ms": 44.3
+      }
+    },
+    "columnar": {
+      "full_scan_8_cols": {
+        "rows": 20000,
+        "pages_read": 320,
+        "elapsed_ms": 68.5
+      },
+      "projection_2_cols": {
+        "rows": 20000,
+        "pages_read": 80,
+        "elapsed_ms": 20.5
+      }
+    }
+  }
+}
