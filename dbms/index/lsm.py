@@ -12,6 +12,8 @@ import pickle
 
 
 class LSMTree:
+    kind = "lsm"
+
     def __init__(self, directory, memtable_limit=10000, fanout=4):
         self.dir = directory
         os.makedirs(directory, exist_ok=True)
@@ -92,6 +94,8 @@ class LSMTree:
             if i < len(keys) and keys[i] == key:
                 out.extend(data[i][1])
         return out
+
+    search = get   # same name as the B+ Tree, so the query layer treats both alike
 
     def range_search(self, lo, hi):
         """All rids whose key is in [lo, hi]: memtable plus every run."""
