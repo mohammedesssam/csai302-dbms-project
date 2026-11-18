@@ -17,6 +17,7 @@ rows plus a plan describing the access path used.
 import json
 import os
 import re
+import shutil
 import time
 
 from .index.btree import BPlusTree
@@ -82,12 +83,16 @@ class Database:
             kind = choose_index(self._workload.get((table, col), Workload()))
         if kind not in ("btree", "lsm"):
             raise ValueError("kind must be btree or lsm")
+        if col not in [c for c, _ in self.engine._load_meta(table)["schema"]]:
+            raise ValueError(f"no such column: {col}")
         old = self._get_index(table, col)
         if old is not None:
             old.close()
         for ext in ("bt", "lsm"):
             p = self._idx_path(table, col, ext)
-            if os.path.exists(p):
+            if os.path.isdir(p):
+                shutil.rmtree(p)      # an LSM index is a directory of runs
+            elif os.path.exists(p):
                 os.remove(p)
             if os.path.exists(p + ".json"):
                 os.remove(p + ".json")
@@ -134,6 +139,8 @@ class Database:
     def _create_table(self, sql):
         m = re.match(r"CREATE TABLE (\w+)\s*\((.+?)\)\s*(?:WITH LAYOUT (\w+))?$",
                      sql, re.I | re.S)
+        if m is None:
+            raise ValueError("syntax error in CREATE TABLE")
         name, cols, layout = m.group(1), m.group(2), (m.group(3) or "row").lower()
         schema = []
         for part in cols.split(","):
@@ -144,9 +151,13 @@ class Database:
 
     def _insert(self, sql):
         m = re.match(r"INSERT INTO (\w+)\s*VALUES\s*\((.+)\)$", sql, re.I | re.S)
+        if m is None:
+            raise ValueError("syntax error in INSERT")
         table = m.group(1)
         values = [_lit(t) for t in self._split_literals(m.group(2))]
         meta = self.engine._load_meta(table)
+        if len(values) != len(meta["schema"]):
+            raise ValueError(f"expected {len(meta['schema'])} values, got {len(values)}")
         coerce = {"int": int, "float": float, "str": str}
         record = {}
         for (col, ctype), v in zip(meta["schema"], values):
@@ -177,6 +188,8 @@ class Database:
 
     def _create_index_sql(self, sql):
         m = re.match(r"CREATE INDEX ON (\w+)\s*\((\w+)\)(?:\s+USING (\w+))?$", sql, re.I)
+        if m is None:
+            raise ValueError("syntax error in CREATE INDEX")
         kind = m.group(3).lower() if m.group(3) else None
         used = self.create_index(m.group(1), m.group(2), kind)
         return {"ok": True, "index": used}
@@ -185,11 +198,16 @@ class Database:
         m = re.match(
             r"SELECT (.+?) FROM (\w+)(?:\s+WHERE (\w+)\s*(=|BETWEEN)\s*(.+?))?$",
             sql, re.I | re.S)
+        if m is None:
+            raise ValueError("syntax error in SELECT")
         cols_s, table, wcol, op, wval = m.groups()
         t0 = time.perf_counter()
         meta = self.engine._load_meta(table)
         all_cols = [c for c, _ in meta["schema"]]
         columns = all_cols if cols_s.strip() == "*" else [c.strip() for c in cols_s.split(",")]
+        for c in columns + ([wcol] if wcol else []):
+            if c not in all_cols:
+                raise ValueError(f"no such column: {c}")
         plan = {"table": table}
         misses0 = self.engine.pool.misses
 
@@ -251,16 +269,13 @@ class Database:
             if created:
                 plan["auto_created_index"] = created
                 tree = self._get_index(table, col)
-        if tree is not None and isinstance(tree, BPlusTree):
-            plan["access_path"] = "index:btree"
+        if tree is not None:
+            kind = "lsm" if isinstance(tree, LSMTree) else "btree"
+            plan["access_path"] = f"index:{kind}"
             rids = tree.range_search(lo, hi)
             return [{c: r[c] for c in columns}
-                    for r in (self.engine.fetch_by_rid(table, rid) for rid in rids)], plan
-        if tree is not None:
-            plan["access_path"] = "full_scan"  # LSM has no ordered range scan
-            plan["note"] = "lsm index present; range predicate uses scan"
-        else:
-            plan["access_path"] = "full_scan"
+                    for r in (self.engine.fetch_by_rid(table, rid) for rid in sorted(rids))], plan
+        plan["access_path"] = "full_scan"
         return [{c: r[c] for c in columns}
                 for r in self.engine.scan(table) if lo <= r[col] <= hi], plan
 
