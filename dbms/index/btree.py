@@ -2,8 +2,10 @@
 
 Each node occupies one page of the index file, so the tree persists across
 restarts and its pages are cached by a buffer pool like table pages.
-Keys map to lists of row ids (duplicate keys are supported). Equality and
-range lookups are provided; range scans follow the leaf chain.
+Entries are stored as (key, rid) pairs ordered by key then rid, so any
+number of duplicate keys is supported (a low-cardinality column never
+overflows a page). Equality and range lookups are provided; range scans
+follow the leaf chain.
 """
 import bisect
 import json
@@ -51,7 +53,6 @@ class BPlusTree:
 
     def _read_node(self, pno):
         raw = bytes(self.pool.get(pno))
-        (ln,) = int.from_bytes(raw[0:4], "little"),
         ln = int.from_bytes(raw[0:4], "little")
         return pickle.loads(raw[4:4 + ln])
 
@@ -84,43 +85,42 @@ class BPlusTree:
     # ---------- insert ----------
 
     def insert(self, key, rid):
+        entry = (key, rid)
         if self.root is None:
             pno = self._new_page()
-            self._write_node(pno, self._leaf([key], [[rid]]))
+            self._write_node(pno, self._leaf([(key, rid)], []))
             self.root = pno
             return
-        split = self._insert(self.root, key, rid)
+        split = self._insert(self.root, entry)
         if split:
             promoted, right = split
             new_root = self._new_page()
             self._write_node(new_root, self._internal([promoted], [self.root, right]))
             self.root = new_root
 
-    def _insert(self, pno, key, rid):
+    def _insert(self, pno, entry):
         node = self._read_node(pno)
         if node[0]:  # leaf
             _, keys, values, nxt = node
-            i = bisect.bisect_left(keys, key)
-            if i < len(keys) and keys[i] == key:
-                values[i].append(rid)
-            else:
-                keys.insert(i, key)
-                values.insert(i, [rid])
+            i = bisect.bisect_left(keys, entry)
+            if i < len(keys) and keys[i] == entry:
+                return None  # identical (key, rid) already indexed
+            keys.insert(i, entry)
             node = (True, keys, values, nxt)
             if self._node_size(node) <= _SIZE_LIMIT:
                 self._write_node(pno, node)
                 return None
             mid = len(keys) // 2
             right_pno = self._new_page()
-            right = (True, keys[mid:], values[mid:], nxt)
-            left = (True, keys[:mid], values[:mid], right_pno)
+            right = (True, keys[mid:], [], nxt)
+            left = (True, keys[:mid], [], right_pno)
             self._write_node(pno, left)
             self._write_node(right_pno, right)
             return (right[1][0], right_pno)
         # internal
         _, keys, children = node
-        i = bisect.bisect_right(keys, key)
-        split = self._insert(children[i], key, rid)
+        i = bisect.bisect_right(keys, entry)
+        split = self._insert(children[i], entry)
         if not split:
             return None
         promoted, right = split
@@ -141,7 +141,7 @@ class BPlusTree:
 
     # ---------- search ----------
 
-    def _leaf_for(self, key):
+    def _leaf_for(self, entry):
         pno = self.root
         if pno is None:
             return None, None
@@ -149,32 +149,26 @@ class BPlusTree:
             node = self._read_node(pno)
             if node[0]:
                 return pno, node
-            i = bisect.bisect_right(node[1], key)
+            i = bisect.bisect_right(node[1], entry)
             pno = node[2][i]
 
     def search(self, key):
         """Equality lookup: list of rids (empty when absent)."""
-        _, leaf = self._leaf_for(key)
-        if leaf is None:
-            return []
-        i = bisect.bisect_left(leaf[1], key)
-        if i < len(leaf[1]) and leaf[1][i] == key:
-            return list(leaf[2][i])
-        return []
+        return self.range_search(key, key)
 
     def range_search(self, lo, hi):
         """All rids whose key is in [lo, hi], following the leaf chain."""
         out = []
-        pno, leaf = self._leaf_for(lo)
+        pno, leaf = self._leaf_for((lo, -1))  # rids are >= 0
         if leaf is None:
             return out
         while leaf is not None:
-            for k, rids in zip(leaf[1], leaf[2]):
+            for k, rid in leaf[1]:
                 if k < lo:
                     continue
                 if k > hi:
                     return out
-                out.extend(rids)
+                out.append(rid)
             nxt = leaf[3]
             if nxt is None:
                 break
@@ -182,6 +176,9 @@ class BPlusTree:
         return out
 
     # ---------- lifecycle ----------
+
+    def size_bytes(self):
+        return self.next_page * PAGE_SIZE
 
     def flush(self):
         self.pool.flush()
