@@ -57,9 +57,3 @@ Try the engine:
 | M6 | Full System Integration | Pending |
 
 Measured results for M1 and M2: docs/benchmark-results.md.
-
-## Submission rules (per course announcements)
-
-- Deadline for Milestones 1 and 2: Friday, November 20, 2026, 11:59 PM (Cairo).
-- One team member submits the repository link through the official form.
-- The repository stays private, with the course staff added as collaborators.
