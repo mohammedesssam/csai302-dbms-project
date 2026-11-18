@@ -98,9 +98,7 @@ class Database:
                 os.remove(p + ".json")
         path = self._idx_path(table, col, kind)
         tree = BPlusTree(path) if kind == "btree" else LSMTree(path)
-        meta = self.engine._load_meta(table)
-        rid_iter = self._rids_for(table)
-        for rid, rec in zip(rid_iter, self.engine.scan(table)):
+        for rid, rec in zip(self.engine.rids(table), self.engine.scan(table)):
             tree.insert(rec[col], rid)
         tree.flush()
         self._indexes[(table, col)] = tree
@@ -108,18 +106,6 @@ class Database:
         m[col] = kind
         self._save_idx_meta(table, m)
         return kind
-
-    def _rids_for(self, table):
-        meta = self.engine._load_meta(table)
-        if meta["layout"] == "columnar":
-            return list(range(meta["count"]))
-        rids = []
-        path = self.engine._rows_path(table)
-        from .storage.page import RowPage
-        for pno in range(meta["row_pages"]):
-            page = RowPage.from_bytes(bytes(self.engine.pool.get((path, pno))))
-            rids.extend((pno << 20) | s for s in range(len(page.records)))
-        return rids
 
     # ---------------- SQL ----------------
 
@@ -218,13 +204,13 @@ class Database:
             val = _lit(wval)
             w = self._w(table, wcol)
             w.point_reads += 1
-            rows, plan = self._point(table, wcol, val, columns, plan)
+            rows, plan = self._where(table, wcol, val, val, columns, plan)
         else:
             mm = re.match(r"(.+?)\s+AND\s+(.+)$", wval, re.I | re.S)
             lo, hi = _lit(mm.group(1)), _lit(mm.group(2))
             w = self._w(table, wcol)
             w.range_reads += 1
-            rows, plan = self._range(table, wcol, lo, hi, columns, plan)
+            rows, plan = self._where(table, wcol, lo, hi, columns, plan)
 
         plan["rows"] = len(rows)
         plan["pages_read"] = self.engine.pool.misses - misses0
@@ -245,39 +231,28 @@ class Database:
             return self.create_index(table, col)
         return None
 
-    def _point(self, table, col, val, columns, plan):
+    def _index_for(self, table, col, plan):
+        """The index on this column (auto-built if the workload asks for it), or None."""
         tree = self._get_index(table, col)
         if tree is None:
             created = self._maybe_auto_index(table, col)
             if created:
                 plan["auto_created_index"] = created
                 tree = self._get_index(table, col)
-        if tree is not None:
-            rids = tree.get(val) if isinstance(tree, LSMTree) else tree.search(val)
-            kind = "lsm" if isinstance(tree, LSMTree) else "btree"
-            plan["access_path"] = f"index:{kind}"
-            return [{c: r[c] for c in columns}
-                    for r in (self.engine.fetch_by_rid(table, rid) for rid in rids)], plan
-        plan["access_path"] = "full_scan"
-        return [{c: r[c] for c in columns}
-                for r in self.engine.scan(table) if r[col] == val], plan
+        return tree
 
-    def _range(self, table, col, lo, hi, columns, plan):
-        tree = self._get_index(table, col)
+    def _where(self, table, col, lo, hi, columns, plan):
+        """Rows with lo <= col <= hi (an equality test has lo == hi).
+        Uses an index when there is one, else scans the whole table."""
+        tree = self._index_for(table, col, plan)
         if tree is None:
-            created = self._maybe_auto_index(table, col)
-            if created:
-                plan["auto_created_index"] = created
-                tree = self._get_index(table, col)
-        if tree is not None:
-            kind = "lsm" if isinstance(tree, LSMTree) else "btree"
-            plan["access_path"] = f"index:{kind}"
-            rids = tree.range_search(lo, hi)
-            return [{c: r[c] for c in columns}
-                    for r in (self.engine.fetch_by_rid(table, rid) for rid in sorted(rids))], plan
-        plan["access_path"] = "full_scan"
-        return [{c: r[c] for c in columns}
-                for r in self.engine.scan(table) if lo <= r[col] <= hi], plan
+            plan["access_path"] = "full_scan"
+            rows = (r for r in self.engine.scan(table) if lo <= r[col] <= hi)
+        else:
+            plan["access_path"] = f"index:{tree.kind}"
+            rids = sorted(tree.search(lo) if lo == hi else tree.range_search(lo, hi))
+            rows = (self.engine.fetch_by_rid(table, rid) for rid in rids)
+        return [{c: r[c] for c in columns} for r in rows], plan
 
     # ---------------- lifecycle ----------------
 
