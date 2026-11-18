@@ -18,7 +18,7 @@ class LSMTree:
         self.memtable_limit = memtable_limit
         self.fanout = fanout
         self.memtable = {}   # key -> [rids]
-        self._cache = {}     # sstable name -> sorted [(key, [rids])]
+        self._cache = {}     # sstable name -> (sorted [(key, [rids])], [keys])
         mpath = os.path.join(directory, "manifest.json")
         if os.path.exists(mpath):
             with open(mpath) as f:
@@ -37,7 +37,8 @@ class LSMTree:
     def _load_sst(self, name):
         if name not in self._cache:
             with open(os.path.join(self.dir, name), "rb") as f:
-                self._cache[name] = pickle.load(f)
+                data = pickle.load(f)
+            self._cache[name] = (data, [k for k, _ in data])
         return self._cache[name]
 
     def insert(self, key, rid):
@@ -62,7 +63,7 @@ class LSMTree:
     def _compact(self):
         merged = {}
         for name in reversed(self.sstables):  # union of rids across runs
-            for key, rids in self._load_sst(name):
+            for key, rids in self._load_sst(name)[0]:
                 existing = merged.setdefault(key, [])
                 for r in rids:
                     if r not in existing:
@@ -86,12 +87,28 @@ class LSMTree:
         if key in self.memtable:
             out.extend(self.memtable[key])
         for name in self.sstables:
-            data = self._load_sst(name)
-            keys = [k for k, _ in data]
+            data, keys = self._load_sst(name)
             i = bisect.bisect_left(keys, key)
             if i < len(keys) and keys[i] == key:
                 out.extend(data[i][1])
         return out
+
+    def range_search(self, lo, hi):
+        """All rids whose key is in [lo, hi]: memtable plus every run."""
+        out = []
+        for key, rids in self.memtable.items():
+            if lo <= key <= hi:
+                out.extend(rids)
+        for name in self.sstables:
+            data, keys = self._load_sst(name)
+            i = bisect.bisect_left(keys, lo)
+            while i < len(keys) and keys[i] <= hi:
+                out.extend(data[i][1])
+                i += 1
+        return out
+
+    def size_bytes(self):
+        return sum(os.path.getsize(os.path.join(self.dir, n)) for n in self.sstables)
 
     def flush(self):
         self._flush_memtable()
