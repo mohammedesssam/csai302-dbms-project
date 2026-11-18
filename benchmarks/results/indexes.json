@@ -1,0 +1,38 @@
+{
+  "structures": {
+    "entries": 20000,
+    "build_ms": {
+      "btree": 1331.3,
+      "lsm": 39.9
+    },
+    "point_lookups": {
+      "probes": 5000,
+      "btree_ms": 179.1,
+      "lsm_ms": 2175.2
+    },
+    "range_lookups": {
+      "probes": 500,
+      "btree_ms": 21.3
+    }
+  },
+  "query_layer": {
+    "table_rows": 5000,
+    "per_mode": {
+      "full_scan": {
+        "probes": 50,
+        "avg_pages_read": 30.0,
+        "total_ms": 364.7
+      },
+      "btree": {
+        "probes": 50,
+        "avg_pages_read": 0.58,
+        "total_ms": 4.7
+      },
+      "lsm": {
+        "probes": 50,
+        "avg_pages_read": 0.58,
+        "total_ms": 10.0
+      }
+    }
+  }
+}
