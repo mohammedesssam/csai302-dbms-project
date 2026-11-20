@@ -35,6 +35,7 @@ Run the benchmarks:
     python3 benchmarks/bench_layouts.py
     python3 benchmarks/bench_indexes.py
     python3 benchmarks/make_report.py   # rebuilds docs/benchmark-results.md
+    python3 benchmarks/make_charts.py   # rebuilds the labeled charts in docs/charts/
 
 (or `sh run_benchmarks.sh` for all of the above; allow a few minutes).
 
