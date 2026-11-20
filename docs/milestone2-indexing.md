@@ -31,7 +31,8 @@
   cipher is included to exercise the hook (its keystream depends on the
   key and on the page identity); tests verify pages and stored objects
   on disk do not contain plaintext while reads return correct data.
-  Index files are not encrypted.
+  The demonstration cipher is an integration point for experimentation,
+  not production-grade security. Index files are not encrypted.
 
 ## Indexed queries
 
