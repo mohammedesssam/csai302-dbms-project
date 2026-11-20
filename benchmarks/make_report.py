@@ -32,7 +32,7 @@ def main():
     w(f"* Machine: {m['cpu']}, {m['logical_cpus']} logical CPU(s), {m['os']}")
     w(f"* Python {m['python']}, standard library only, single thread, random seed {m['seed']}")
     w(f"* Every experiment: {m['warmup_runs']} unmeasured warm-up run, then {m['measured_runs']} measured runs")
-    w("  (3 measured runs for the slowest query-layer mixes). Tables show mean ± standard deviation.")
+    w("  Tables show mean ± standard deviation.")
     w("* Time is wall-clock (ms or us), throughput is operations per second, latencies are median and 95th percentile.")
     w("* Cold cache: each measurement opens a fresh engine or index so the buffer pool starts empty.")
     w("* Correctness assertions run inside the benchmarks (indexed answers are checked against the expected rows).")
@@ -49,6 +49,7 @@ def main():
         for pol, r in pols.items():
             w(f"| {tname} | {pol} | {r['hit_rate_pct']['mean']:.2f} | {r['page_reads']['mean']:,.0f} | "
               f"{pm(r['elapsed_ms'])} | {r['requests_per_s']['mean']:,.0f} |")
+    w("\n![Buffer pool hit rate by trace and policy](charts/buffer_pool_hit_rate.svg)\n")
     w("\nHit rate and page reads are deterministic for a fixed trace (standard deviation 0). "
       "LRU wins only when the trace has locality (hot set). On a uniform trace the two policies tie, "
       "and on a cyclic scan slightly larger than the pool both get 0% hits, the known worst case for LRU and FIFO.\n")
@@ -69,6 +70,7 @@ def main():
             ("Point fetch p95 (ms)", "fetch_p95_ms", 3)]
     for label, key, d in rows:
         w(f"| {label} | {pm(L['row'][key], d)} | {pm(L['columnar'][key], d)} |")
+    w("\n![Row vs columnar scan time](charts/layout_scan_time.svg)\n")
     w("\nColumnar wins on narrow projections (fewer pages) and loses on full-row work: "
       "inserts, whole-row scans and single-row fetches touch one page per column. "
       "The columnar insert path is slow because each insert decodes and re-encodes the tail page of every column; "
@@ -86,6 +88,7 @@ def main():
                           ("Point lookup p95 (us)", "point_p95_us", 1),
                           ("500 range lookups, total (ms)", "range_total_ms", 1)]:
         w(f"| {label} | {pm(S['btree'][key], d)} | {pm(S['lsm'][key], d)} |")
+    w("\n![Point lookup latency, B+ Tree vs LSM Tree](charts/index_point_lookup.svg)\n")
     w("\nThe LSM Tree builds much faster because writes go to an in-memory memtable and are flushed sequentially. "
       "At this size its point lookups are also faster, because after compaction there is a single sorted run that the "
       "process keeps cached in memory, while the B+ Tree reads and unpickles pages through a 32-page buffer pool. "
@@ -107,6 +110,7 @@ def main():
     w("| --- | --- | --- |")
     for name, r in ix["structure_mixes"].items():
         w(f"| {name} | {pm(r['btree']['ops_per_s'], 0)} | {pm(r['lsm']['ops_per_s'], 0)} |")
+    w("\n![Read-heavy vs write-heavy throughput](charts/structure_mix_throughput.svg)\n")
     w("")
 
     w("## 5. Indexed query vs full scan through the query layer (Milestone 2)\n")
@@ -119,6 +123,7 @@ def main():
           f"{pm(r['p95_ms_per_query'], 3)} | {r['queries_per_s']['mean']:,.0f} |")
     w("")
     fs, bt = ix["query_layer_point"]["full_scan"], ix["query_layer_point"]["btree"]
+    w("\n![Pages read per point query](charts/query_layer_pages.svg)\n")
     w(f"An indexed point query reads about {fs['avg_pages_read']['mean'] / bt['avg_pages_read']['mean']:.0f}x fewer pages "
       "than a full scan.\n")
 
@@ -138,7 +143,7 @@ def main():
     w("* The LSM Tree caches whole runs in memory after the first read, which favours it in point-lookup tests.")
     w("* At this scale the measurements do not support the textbook rule that B+ Trees win read-heavy point workloads; "
       "the rule in `dbms/index/selector.py` is justified by range support, bounded memory and LSM read amplification (section 3), not by the throughput tables.")
-    w("* Variability is the standard deviation across 5 runs (3 for slow mixes); there is no confidence interval.")
+    w("* Variability is the standard deviation across 5 runs; there is no confidence interval.")
     open(os.path.join(HERE, "..", "docs", "benchmark-results.md"), "w").write("\n".join(o) + "\n")
 
 
