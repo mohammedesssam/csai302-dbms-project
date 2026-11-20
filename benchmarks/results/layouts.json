@@ -16,12 +16,12 @@
   "layouts": {
     "row": {
       "insert_records_per_s": {
-        "mean": 23210.78,
-        "stdev": 36.95,
-        "median": 23218.44,
-        "p95": 23242.86,
-        "min": 23150.97,
-        "max": 23242.86,
+        "mean": 22286.33,
+        "stdev": 1079.68,
+        "median": 22597.18,
+        "p95": 22991.81,
+        "min": 20388.96,
+        "max": 22991.81,
         "n": 5
       },
       "disk_kb_per_1000_records": {
@@ -34,12 +34,12 @@
         "n": 5
       },
       "scan_8_cols_ms": {
-        "mean": 48.82,
-        "stdev": 0.52,
-        "median": 48.59,
-        "p95": 49.7,
-        "min": 48.44,
-        "max": 49.7,
+        "mean": 65.98,
+        "stdev": 3.6,
+        "median": 68.5,
+        "p95": 68.67,
+        "min": 61.45,
+        "max": 68.67,
         "n": 5
       },
       "scan_8_cols_pages_read": {
@@ -52,12 +52,12 @@
         "n": 5
       },
       "scan_2_cols_ms": {
-        "mean": 43.89,
-        "stdev": 0.15,
-        "median": 43.84,
-        "p95": 44.14,
-        "min": 43.76,
-        "max": 44.14,
+        "mean": 71.09,
+        "stdev": 11.11,
+        "median": 69.24,
+        "p95": 88.56,
+        "min": 61.34,
+        "max": 88.56,
         "n": 5
       },
       "scan_2_cols_pages_read": {
@@ -70,32 +70,32 @@
         "n": 5
       },
       "fetch_median_ms": {
-        "mean": 0.03,
-        "stdev": 0.0,
-        "median": 0.03,
-        "p95": 0.03,
-        "min": 0.03,
-        "max": 0.03,
-        "n": 5
-      },
-      "fetch_p95_ms": {
         "mean": 0.04,
         "stdev": 0.0,
         "median": 0.04,
         "p95": 0.04,
-        "min": 0.04,
+        "min": 0.03,
         "max": 0.04,
+        "n": 5
+      },
+      "fetch_p95_ms": {
+        "mean": 0.07,
+        "stdev": 0.02,
+        "median": 0.06,
+        "p95": 0.09,
+        "min": 0.05,
+        "max": 0.09,
         "n": 5
       }
     },
     "columnar": {
       "insert_records_per_s": {
-        "mean": 1033.72,
-        "stdev": 5.95,
-        "median": 1030.77,
-        "p95": 1043.83,
-        "min": 1029.19,
-        "max": 1043.83,
+        "mean": 1227.96,
+        "stdev": 11.62,
+        "median": 1232.75,
+        "p95": 1239.54,
+        "min": 1210.55,
+        "max": 1239.54,
         "n": 5
       },
       "disk_kb_per_1000_records": {
@@ -108,12 +108,12 @@
         "n": 5
       },
       "scan_8_cols_ms": {
-        "mean": 66.57,
-        "stdev": 1.33,
-        "median": 66.33,
-        "p95": 68.74,
-        "min": 65.13,
-        "max": 68.74,
+        "mean": 72.1,
+        "stdev": 4.27,
+        "median": 69.81,
+        "p95": 77.52,
+        "min": 67.8,
+        "max": 77.52,
         "n": 5
       },
       "scan_8_cols_pages_read": {
@@ -126,12 +126,12 @@
         "n": 5
       },
       "scan_2_cols_ms": {
-        "mean": 21.16,
-        "stdev": 0.48,
-        "median": 21.03,
-        "p95": 21.99,
-        "min": 20.8,
-        "max": 21.99,
+        "mean": 22.54,
+        "stdev": 1.04,
+        "median": 22.25,
+        "p95": 24.09,
+        "min": 21.53,
+        "max": 24.09,
         "n": 5
       },
       "scan_2_cols_pages_read": {
@@ -144,21 +144,21 @@
         "n": 5
       },
       "fetch_median_ms": {
-        "mean": 0.81,
-        "stdev": 0.0,
-        "median": 0.81,
-        "p95": 0.82,
-        "min": 0.81,
-        "max": 0.82,
+        "mean": 0.86,
+        "stdev": 0.01,
+        "median": 0.85,
+        "p95": 0.87,
+        "min": 0.85,
+        "max": 0.87,
         "n": 5
       },
       "fetch_p95_ms": {
-        "mean": 0.85,
-        "stdev": 0.01,
-        "median": 0.84,
-        "p95": 0.86,
-        "min": 0.84,
-        "max": 0.86,
+        "mean": 1.04,
+        "stdev": 0.31,
+        "median": 0.9,
+        "p95": 1.59,
+        "min": 0.9,
+        "max": 1.59,
         "n": 5
       }
     }
