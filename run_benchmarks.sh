@@ -5,3 +5,4 @@ python3 benchmarks/bench_buffer_pool.py
 python3 benchmarks/bench_layouts.py
 python3 benchmarks/bench_indexes.py
 python3 benchmarks/make_report.py
+python3 benchmarks/make_charts.py
