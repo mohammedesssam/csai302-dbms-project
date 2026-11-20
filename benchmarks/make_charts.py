@@ -45,6 +45,7 @@ def bar_chart(filename, title, y_label, groups, series):
     left, right, top, bottom = 78, 16, 64, 64
     gw = len(series) * (bw + gap) - gap
     width = left + right + len(groups) * (gw + igap) - igap
+    width = max(width, len(title) * 8 + 60)
     height = 340
     plot_h = height - top - bottom
     vmax = (max(max(vals) for _, vals in series) or 1.0) * 1.08
