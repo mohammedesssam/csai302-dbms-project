@@ -215,7 +215,7 @@ def main():
     finally:
         shutil.rmtree(root, ignore_errors=True)
     results["query_layer_mixes"] = {
-        name: {m: repeat(lambda m=m, p=p: query_mix_run(m, p), runs=3)  # 3 runs: scans make this the slowest part
+        name: {m: repeat(lambda m=m, p=p: query_mix_run(m, p))
                for m in ("full_scan", "btree", "lsm")}
         for name, p in (("read_heavy_95_5", 0.95), ("write_heavy_5_95", 0.05))}
     out = os.path.join(os.path.dirname(__file__), "results", "indexes.json")
