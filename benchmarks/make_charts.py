@@ -44,7 +44,9 @@ def bar_chart(filename, title, y_label, groups, series):
     bw, gap, igap = 34, 6, 46
     left, right, top, bottom = 78, 16, 64, 64
     gw = len(series) * (bw + gap) - gap
-    width = left + right + len(groups) * (gw + igap) - igap
+    label_w = max((len(g) for g in groups), default=0) * 7 + 8
+    slot = max(gw, label_w)
+    width = left + right + len(groups) * (slot + igap) - igap
     width = max(width, len(title) * 8 + 60)
     height = 340
     plot_h = height - top - bottom
@@ -63,7 +65,7 @@ def bar_chart(filename, title, y_label, groups, series):
         el.append(f'<rect x="{lx}" y="34" width="12" height="12" fill="{COLORS[si % len(COLORS)]}"/>')
         el.append(f'<text x="{lx + 16}" y="44" fill="#333">{esc(sname)}</text>')
     for gi, gname in enumerate(groups):
-        gx = left + gi * (gw + igap)
+        gx = left + gi * (slot + igap) + (slot - gw) // 2
         for si, (_, vals) in enumerate(series):
             v = vals[gi]
             bh = plot_h * v / vmax
@@ -71,7 +73,7 @@ def bar_chart(filename, title, y_label, groups, series):
             y = top + plot_h - bh
             el.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw}" height="{bh:.1f}" fill="{COLORS[si % len(COLORS)]}"/>')
             el.append(f'<text x="{x + bw / 2:.1f}" y="{y - 4:.1f}" text-anchor="middle" fill="#333">{esc(fmt(v))}</text>')
-        el.append(f'<text x="{gx + gw / 2:.1f}" y="{top + plot_h + 18:.0f}" text-anchor="middle" fill="#333">{esc(gname)}</text>')
+        el.append(f'<text x="{left + gi * (slot + igap) + slot / 2:.1f}" y="{top + plot_h + 18:.0f}" text-anchor="middle" fill="#333">{esc(gname)}</text>')
     el.append(f'<line x1="{left}" y1="{top + plot_h}" x2="{width - right}" y2="{top + plot_h}" stroke="#333"/>')
     el.append(f'<text x="{width / 2:.0f}" y="{height - 6}" text-anchor="middle" fill="#777" font-size="11">'
               'Mean of 5 measured runs after 1 warm-up run</text>')
