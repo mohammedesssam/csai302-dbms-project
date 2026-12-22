@@ -19,6 +19,7 @@ Zewail City of Science and Technology, Fall 2026.
       orm.py      ORM layer over the same parameterized statements
       tx/         transactions: MVCC version store, lock manager, WAL, recovery
       dist/       sharding, replication, Raft, two-phase commit, vector search
+    demo/         run_demo.py: one command through all six milestones
       object_storage.py  content-addressed store for oversized values
       encryption.py      page-level encryption hook
     tests/        correctness tests (unittest, standard library only)
@@ -41,6 +42,10 @@ Run the benchmarks:
     python3 benchmarks/bench_queries.py   # TPC-H Q1, Q3, Q6 at scale 0.01
     python3 benchmarks/bench_transactions.py
     python3 benchmarks/bench_distributed.py
+
+Run the whole system end to end:
+
+    python3 demo/run_demo.py
     python3 benchmarks/make_report.py   # rebuilds docs/benchmark-results.md
     python3 benchmarks/make_charts.py   # rebuilds the labeled charts in docs/charts/
 
@@ -65,7 +70,7 @@ Try the engine:
 | M3 | Query Processing Engine: SQL front end with bound parameters, ORM layer, vectorized executor, three join algorithms, cost-based optimizer with plan selection and EXPLAIN, declared TPC-H subset (Q1, Q3, Q6) | Implemented - docs/milestone3-query.md |
 | M4 | Transaction and Recovery System: MVCC with four isolation levels, strict 2PL with deadlock detection, CRC32 write-ahead log, analysis/redo/undo recovery, checkpoints | Implemented - docs/milestone4-transactions.md |
 | M5 | Distributed Layer: consistent-hash sharding with replication and repair, Raft leader election and log replication, two-phase commit, exact top-k vector search | Implemented - docs/milestone5-distributed.md |
-| M6 | Full System Integration | Pending |
+| M6 | Full System Integration: one demo command walks storage, indexes, queries, transactions, recovery and the distributed layer; integration test; reproducibility pass | Implemented - docs/milestone6-integration.md |
 
 Measured results for M1 and M2: docs/benchmark-results.md.
 
