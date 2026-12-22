@@ -1,18 +1,20 @@
-"""A small SQL-like front end over the storage engine and the indexes.
+"""SQL front end over the storage engine, the indexes and the query engine.
 
-Supported subset (documented in docs/design-decisions.md):
+Supported statements (full grammar in dbms/sql/parser.py):
 
     CREATE TABLE name (col TYPE, ...) [WITH LAYOUT row|columnar]
-    INSERT INTO name VALUES (literal, ...)
+    INSERT INTO name [(col, ...)] VALUES (literal, ...) [, (...)]
     CREATE INDEX ON name (col) [USING btree|lsm]
-    SELECT * | col, ... FROM name
-        [WHERE col = literal | col BETWEEN literal AND literal]
+    SELECT <items> FROM name [alias] [JOIN ... ON a = b]...
+        [WHERE ...] [GROUP BY ...] [ORDER BY ...] [LIMIT n]
 
-SELECT uses an index on the WHERE column when one exists; otherwise it
-falls back to a full scan. With auto_index enabled the engine tracks the
-per-column workload and, once a column has been queried repeatedly,
-builds the index the selection rule recommends. Every query returns the
-rows plus a plan describing the access path used.
+Every statement accepts parameters: ? positionally or :name as a mapping.
+Values are bound to literals before the statement is planned, so a value can
+never change the meaning of the statement.
+
+SELECT goes through the Milestone 3 pipeline: parse, plan (cost-based choice
+of scan and join algorithm), execute over column batches. Each call returns
+the rows plus the plan that produced them.
 """
 import json
 import os
@@ -23,6 +25,11 @@ import time
 from .index.btree import BPlusTree
 from .index.lsm import LSMTree
 from .index.selector import Workload, choose_index
+from .sql.batch import Batch
+from .sql.expr import evaluate
+from .sql.executor import execute as run_plan
+from .sql.parser import Between, Column, Compare, Func, parse, parse_insert
+from .sql.planner import Planner, Stats, explain
 
 _TYPES = {"INT": "int", "FLOAT": "float", "TEXT": "str"}
 AUTO_INDEX_AFTER = 5  # queries on one unindexed column before auto-build
@@ -44,6 +51,7 @@ class Database:
         self.auto_index = auto_index
         self._workload = {}  # (table, col) -> Workload
         self._indexes = {}   # (table, col) -> tree object
+        self._stats = {}     # table -> Stats
 
     # ---------------- index registry ----------------
 
@@ -109,17 +117,17 @@ class Database:
 
     # ---------------- SQL ----------------
 
-    def execute(self, sql):
+    def execute(self, sql, params=None):
         sql = sql.strip().rstrip(";")
         upper = sql.upper()
         if upper.startswith("CREATE TABLE"):
             return self._create_table(sql)
         if upper.startswith("INSERT"):
-            return self._insert(sql)
+            return self._insert(sql, params)
         if upper.startswith("CREATE INDEX"):
             return self._create_index_sql(sql)
         if upper.startswith("SELECT"):
-            return self._select(sql)
+            return self._select(sql, params)
         raise ValueError(f"unsupported statement: {sql[:40]}")
 
     def _create_table(self, sql):
@@ -133,44 +141,35 @@ class Database:
             cname, ctype = part.strip().split()
             schema.append((cname, _TYPES[ctype.upper()]))
         self.engine.create_table(name, schema, layout=layout)
+        self._stats.pop(name, None)
         return {"ok": True}
 
-    def _insert(self, sql):
-        m = re.match(r"INSERT INTO (\w+)\s*VALUES\s*\((.+)\)$", sql, re.I | re.S)
-        if m is None:
-            raise ValueError("syntax error in INSERT")
-        table = m.group(1)
-        values = [_lit(t) for t in self._split_literals(m.group(2))]
-        meta = self.engine._load_meta(table)
-        if len(values) != len(meta["schema"]):
-            raise ValueError(f"expected {len(meta['schema'])} values, got {len(values)}")
+    def _insert(self, sql, params=None):
+        statement = parse_insert(sql, params)
+        meta = self.engine._load_meta(statement.table)
+        schema = meta["schema"]
+        names = statement.columns or [c for c, _ in schema]
+        types = {c: t for c, t in schema}
+        for name in names:
+            if name not in types:
+                raise ValueError(f"no such column: {name}")
         coerce = {"int": int, "float": float, "str": str}
-        record = {}
-        for (col, ctype), v in zip(meta["schema"], values):
-            record[col] = coerce[ctype](v)
-        rid = self.engine.insert(table, record)
-        w = self._w(table, None)
-        w.writes += 1
-        for (col, _) in meta["schema"]:
-            tree = self._get_index(table, col)
-            if tree is not None:
-                tree.insert(record[col], rid)
-        return {"ok": True, "rid": rid}
-
-    @staticmethod
-    def _split_literals(s):
-        out, cur, q = [], [], False
-        for ch in s:
-            if ch == "'":
-                q = not q
-                cur.append(ch)
-            elif ch == "," and not q:
-                out.append("".join(cur))
-                cur = []
-            else:
-                cur.append(ch)
-        out.append("".join(cur))
-        return out
+        rids = []
+        for values in statement.rows:
+            if len(values) != len(names):
+                raise ValueError(f"expected {len(names)} values, got {len(values)}")
+            record = {}
+            for name, expr in zip(names, values):
+                value = evaluate(expr, Batch({}, 1))[0]
+                record[name] = coerce[types[name]](value)
+            rid = self.engine.insert(statement.table, record)
+            for (col, _) in schema:
+                tree = self._get_index(statement.table, col)
+                if tree is not None:
+                    tree.insert(record[col], rid)
+            rids.append(rid)
+        self._workload.setdefault((statement.table, None), Workload()).writes += len(rids)
+        return {"ok": True, "rid": rids[0] if len(rids) == 1 else None, "rids": rids}
 
     def _create_index_sql(self, sql):
         m = re.match(r"CREATE INDEX ON (\w+)\s*\((\w+)\)(?:\s+USING (\w+))?$", sql, re.I)
@@ -180,81 +179,89 @@ class Database:
         used = self.create_index(m.group(1), m.group(2), kind)
         return {"ok": True, "index": used}
 
-    def _select(self, sql):
-        m = re.match(
-            r"SELECT (.+?) FROM (\w+)(?:\s+WHERE (\w+)\s*(=|BETWEEN)\s*(.+?))?$",
-            sql, re.I | re.S)
-        if m is None:
-            raise ValueError("syntax error in SELECT")
-        cols_s, table, wcol, op, wval = m.groups()
-        t0 = time.perf_counter()
-        meta = self.engine._load_meta(table)
-        all_cols = [c for c, _ in meta["schema"]]
-        columns = all_cols if cols_s.strip() == "*" else [c.strip() for c in cols_s.split(",")]
-        for c in columns + ([wcol] if wcol else []):
-            if c not in all_cols:
-                raise ValueError(f"no such column: {c}")
-        plan = {"table": table}
-        misses0 = self.engine.pool.misses
+    def _select(self, sql, params=None, join_algorithm=None):
+        statement = parse(sql, params)
+        self._count_workload(statement)
+        planner = Planner(self.engine, self._stats, self._index_for, join_algorithm)
+        plan = planner.build(statement)
+        rows, counters = run_plan(plan, self.engine)
+        result = {
+            "rows": rows,
+            "plan": {
+                "table": statement.table,
+                "access_path": self._access_path(plan),
+                "rows": len(rows),
+                "pages_read": counters["pages_read"],
+                "elapsed_ms": counters["elapsed_ms"],
+                "est_rows": int(plan.est_rows),
+                "est_cost": int(plan.est_cost),
+                "plan_text": explain(plan),
+            },
+        }
+        auto = getattr(self, "_auto_created", None)
+        if auto:
+            result["plan"]["auto_created_index"] = auto
+            self._auto_created = None
+        return result
 
-        if wcol is None:
-            rows = [{c: r[c] for c in columns} for r in self.engine.scan(table)]
-            plan["access_path"] = "full_scan"
-        elif op.strip() == "=":
-            val = _lit(wval)
-            w = self._w(table, wcol)
-            w.point_reads += 1
-            rows, plan = self._where(table, wcol, val, val, columns, plan)
-        else:
-            mm = re.match(r"(.+?)\s+AND\s+(.+)$", wval, re.I | re.S)
-            lo, hi = _lit(mm.group(1)), _lit(mm.group(2))
-            w = self._w(table, wcol)
-            w.range_reads += 1
-            rows, plan = self._where(table, wcol, lo, hi, columns, plan)
+    def explain(self, sql, params=None):
+        """The chosen plan as an ASCII tree."""
+        statement = parse(sql, params)
+        planner = Planner(self.engine, self._stats, self._index_for)
+        return explain(planner.build(statement))
 
-        plan["rows"] = len(rows)
-        plan["pages_read"] = self.engine.pool.misses - misses0
-        plan["elapsed_ms"] = round((time.perf_counter() - t0) * 1000, 3)
-        return {"rows": rows, "plan": plan}
+    def plan(self, sql, params=None, join_algorithm=None):
+        statement = parse(sql, params)
+        planner = Planner(self.engine, self._stats, self._index_for, join_algorithm)
+        return planner.build(statement)
 
-    def _w(self, table, col):
-        key = (table, col)
-        if key not in self._workload:
-            self._workload[key] = Workload()
-        return self._workload[key]
+    @staticmethod
+    def _access_path(plan):
+        scans = [node for node in plan.walk() if node.kind in ("seq_scan", "index_scan")]
+        joins = [node for node in plan.walk()
+                 if node.kind in ("hash_join", "nested_loop_join", "sort_merge_join")]
+        if joins:
+            return f"join:{joins[-1].kind}"
+        for node in scans:
+            if node.kind == "index_scan":
+                return f"index:{node.info['index']}"
+        return "full_scan"
 
-    def _maybe_auto_index(self, table, col):
-        if not self.auto_index or self._get_index(table, col) is not None:
+    def _count_workload(self, statement):
+        """Track reads per column so the workload rule can pick an index."""
+        single_table = statement.table if not statement.joins else None
+        for predicate in statement.where:
+            column = _single_column(predicate)
+            if column is None:
+                continue
+            table = column[0] or single_table
+            work = self._workload.setdefault((table, column[1]), Workload())
+            if isinstance(predicate, Between) or (
+                    isinstance(predicate, Compare) and predicate.op != "="):
+                work.range_reads += 1
+            else:
+                work.point_reads += 1
+
+    def _index_for(self, table, column):
+        """The index on a column, auto-built when the workload rule asks for it."""
+        tree = self._get_index(table, column)
+        if tree is not None:
+            return tree
+        if not self.auto_index:
             return None
-        w = self._workload.get((table, col), Workload())
-        if w.point_reads + w.range_reads >= AUTO_INDEX_AFTER:
-            return self.create_index(table, col)
+        work = self._workload.get((table, column), Workload())
+        if work.point_reads + work.range_reads >= AUTO_INDEX_AFTER:
+            kind = self.create_index(table, column)
+            self._auto_created = kind
+            return self._get_index(table, column)
         return None
 
-    def _index_for(self, table, col, plan):
-        """The index on this column (auto-built if the workload asks for it), or None."""
-        tree = self._get_index(table, col)
-        if tree is None:
-            created = self._maybe_auto_index(table, col)
-            if created:
-                plan["auto_created_index"] = created
-                tree = self._get_index(table, col)
-        return tree
-
-    def _where(self, table, col, lo, hi, columns, plan):
-        """Rows with lo <= col <= hi (an equality test has lo == hi).
-        Uses an index when there is one, else scans the whole table."""
-        tree = self._index_for(table, col, plan)
-        if tree is None:
-            plan["access_path"] = "full_scan"
-            rows = (r for r in self.engine.scan(table) if lo <= r[col] <= hi)
-        else:
-            plan["access_path"] = f"index:{tree.kind}"
-            rids = sorted(tree.search(lo) if lo == hi else tree.range_search(lo, hi))
-            rows = (self.engine.fetch_by_rid(table, rid) for rid in rids)
-        return [{c: r[c] for c in columns} for r in rows], plan
-
     # ---------------- lifecycle ----------------
+
+    def table(self, name):
+        """ORM handle for one table (dbms/orm.py)."""
+        from .orm import Table
+        return Table(self, name)
 
     def close(self):
         for tree in self._indexes.values():
@@ -263,3 +270,27 @@ class Database:
 
     def workload(self, table, col):
         return self._workload.get((table, col), Workload())
+
+
+def _single_column(predicate):
+    """(table, column) when the predicate touches exactly one column."""
+    columns = _columns_of(predicate)
+    if len(columns) != 1:
+        return None
+    column = columns[0]
+    return (column.table, column.name)
+
+
+def _columns_of(node, out=None):
+    out = [] if out is None else out
+    if isinstance(node, Column):
+        out.append(node)
+        return out
+    for attr in ("left", "right", "expr", "arg", "low", "high"):
+        child = getattr(node, attr, None)
+        if isinstance(child, (Column, Compare, Between, Func)) or hasattr(child, "op"):
+            _columns_of(child, out)
+    if isinstance(node, Between):
+        for side in (node.low, node.high):
+            _columns_of(side, out)
+    return out
