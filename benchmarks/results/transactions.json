@@ -1,0 +1,117 @@
+{
+  "machine": {
+    "os": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+    "logical_cpus": 1,
+    "seed": 2026,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "concurrency": "single thread"
+  },
+  "throughput": {
+    "ms": {
+      "mean": 32.14,
+      "stdev": 1.14,
+      "median": 31.93,
+      "p95": 34.02,
+      "min": 30.94,
+      "max": 34.02,
+      "n": 5
+    },
+    "per_second": {
+      "mean": 6229.32,
+      "stdev": 214.33,
+      "median": 6263.2,
+      "p95": 6463.3,
+      "min": 5878.6,
+      "max": 6463.3,
+      "n": 5
+    },
+    "transactions": {
+      "mean": 200,
+      "stdev": 0.0,
+      "median": 200,
+      "p95": 200,
+      "min": 200,
+      "max": 200,
+      "n": 5
+    }
+  },
+  "deadlock": {
+    "aborted": {
+      "mean": 1,
+      "stdev": 0.0,
+      "median": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "n": 5
+    },
+    "committed": {
+      "mean": 1,
+      "stdev": 0.0,
+      "median": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "n": 5
+    },
+    "ms": {
+      "mean": 0.47,
+      "stdev": 0.01,
+      "median": 0.47,
+      "p95": 0.49,
+      "min": 0.45,
+      "max": 0.49,
+      "n": 5
+    }
+  },
+  "recovery": {
+    "ms": {
+      "mean": 12.55,
+      "stdev": 2.22,
+      "median": 11.72,
+      "p95": 16.51,
+      "min": 11.21,
+      "max": 16.51,
+      "n": 5
+    },
+    "records": {
+      "mean": 2006,
+      "stdev": 0.0,
+      "median": 2006,
+      "p95": 2006,
+      "min": 2006,
+      "max": 2006,
+      "n": 5
+    },
+    "redone": {
+      "mean": 2,
+      "stdev": 0.0,
+      "median": 2,
+      "p95": 2,
+      "min": 2,
+      "max": 2,
+      "n": 5
+    },
+    "undone": {
+      "mean": 0,
+      "stdev": 0.0,
+      "median": 0,
+      "p95": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5
+    },
+    "rows": {
+      "mean": 2000,
+      "stdev": 0.0,
+      "median": 2000,
+      "p95": 2000,
+      "min": 2000,
+      "max": 2000,
+      "n": 5
+    }
+  }
+}
