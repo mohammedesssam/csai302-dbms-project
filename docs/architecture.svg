@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="966" viewBox="0 0 1120 966" font-family="DejaVu Sans, Arial, sans-serif">
+<rect x="0" y="0" width="1120" height="966" fill="#ffffff"/>
+<text x="40" y="42" font-size="22" font-weight="bold" fill="#1b1b1b">CSAI302 project architecture: one system, six milestones</text>
+<text x="40" y="66" font-size="13" fill="#555">Each box names the module that implements it; arrows are the calls between layers.</text>
+<rect x="40" y="90" width="760" height="110" rx="10" fill="#e8f0fb" stroke="#2f5d9e" stroke-width="1.6"/>
+<text x="56" y="111" font-size="15" font-weight="bold" fill="#2f5d9e">Application layer</text>
+<rect x="64.0" y="120" width="349.0" height="58" rx="7" fill="#ffffff" stroke="#2f5d9e" stroke-width="1.1"/>
+<text x="238.5" y="144" font-size="13" text-anchor="middle" fill="#1b1b1b">SQL front end</text>
+<text x="238.5" y="164" font-size="11" text-anchor="middle" fill="#666">dbms/query.py</text>
+<rect x="427.0" y="120" width="349.0" height="58" rx="7" fill="#ffffff" stroke="#2f5d9e" stroke-width="1.1"/>
+<text x="601.5" y="144" font-size="13" text-anchor="middle" fill="#1b1b1b">ORM</text>
+<text x="601.5" y="164" font-size="11" text-anchor="middle" fill="#666">dbms/orm.py</text>
+<rect x="40" y="226" width="760" height="110" rx="10" fill="#e6f4ea" stroke="#2e7d46" stroke-width="1.6"/>
+<text x="56" y="247" font-size="15" font-weight="bold" fill="#2e7d46">M3  query processing</text>
+<rect x="64.0" y="256" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#2e7d46" stroke-width="1.1"/>
+<text x="178.0" y="280" font-size="13" text-anchor="middle" fill="#1b1b1b">Parser</text>
+<text x="178.0" y="300" font-size="11" text-anchor="middle" fill="#666">dbms/sql/parser.py</text>
+<rect x="306.0" y="256" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#2e7d46" stroke-width="1.1"/>
+<text x="420.0" y="280" font-size="13" text-anchor="middle" fill="#1b1b1b">Planner: stats + cost model</text>
+<text x="420.0" y="300" font-size="11" text-anchor="middle" fill="#666">dbms/sql/planner.py</text>
+<rect x="548.0" y="256" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#2e7d46" stroke-width="1.1"/>
+<text x="662.0" y="280" font-size="13" text-anchor="middle" fill="#1b1b1b">Executor over column batches</text>
+<text x="662.0" y="300" font-size="11" text-anchor="middle" fill="#666">dbms/sql/executor.py</text>
+<rect x="40" y="362" width="760" height="110" rx="10" fill="#fff4e0" stroke="#9a6200" stroke-width="1.6"/>
+<text x="56" y="383" font-size="15" font-weight="bold" fill="#9a6200">M2  indexing</text>
+<rect x="64.0" y="392" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#9a6200" stroke-width="1.1"/>
+<text x="178.0" y="416" font-size="13" text-anchor="middle" fill="#1b1b1b">B+ Tree</text>
+<text x="178.0" y="436" font-size="11" text-anchor="middle" fill="#666">dbms/index/btree.py</text>
+<rect x="306.0" y="392" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#9a6200" stroke-width="1.1"/>
+<text x="420.0" y="416" font-size="13" text-anchor="middle" fill="#1b1b1b">LSM Tree</text>
+<text x="420.0" y="436" font-size="11" text-anchor="middle" fill="#666">dbms/index/lsm.py</text>
+<rect x="548.0" y="392" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#9a6200" stroke-width="1.1"/>
+<text x="662.0" y="416" font-size="13" text-anchor="middle" fill="#1b1b1b">Workload selection rule</text>
+<text x="662.0" y="436" font-size="11" text-anchor="middle" fill="#666">dbms/index/selector.py</text>
+<rect x="40" y="498" width="760" height="110" rx="10" fill="#eae6f8" stroke="#5b3fa0" stroke-width="1.6"/>
+<text x="56" y="519" font-size="15" font-weight="bold" fill="#5b3fa0">M1  storage engine</text>
+<rect x="64.0" y="528" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#5b3fa0" stroke-width="1.1"/>
+<text x="178.0" y="552" font-size="13" text-anchor="middle" fill="#1b1b1b">Paged files, 4 KB pages</text>
+<text x="178.0" y="572" font-size="11" text-anchor="middle" fill="#666">dbms/storage/page.py</text>
+<rect x="306.0" y="528" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#5b3fa0" stroke-width="1.1"/>
+<text x="420.0" y="552" font-size="13" text-anchor="middle" fill="#1b1b1b">Buffer pool, LRU / FIFO</text>
+<text x="420.0" y="572" font-size="11" text-anchor="middle" fill="#666">dbms/storage/buffer_pool.py</text>
+<rect x="548.0" y="528" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#5b3fa0" stroke-width="1.1"/>
+<text x="662.0" y="552" font-size="13" text-anchor="middle" fill="#1b1b1b">Row + columnar layouts</text>
+<text x="662.0" y="572" font-size="11" text-anchor="middle" fill="#666">dbms/storage/engine.py</text>
+<rect x="40" y="634" width="760" height="110" rx="10" fill="#fdeaea" stroke="#a33a3a" stroke-width="1.6"/>
+<text x="56" y="655" font-size="15" font-weight="bold" fill="#a33a3a">M4  transactions</text>
+<rect x="64.0" y="664" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#a33a3a" stroke-width="1.1"/>
+<text x="178.0" y="688" font-size="13" text-anchor="middle" fill="#1b1b1b">MVCC version store</text>
+<text x="178.0" y="708" font-size="11" text-anchor="middle" fill="#666">dbms/tx/engine.py</text>
+<rect x="306.0" y="664" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#a33a3a" stroke-width="1.1"/>
+<text x="420.0" y="688" font-size="13" text-anchor="middle" fill="#1b1b1b">Locks + deadlock detection</text>
+<text x="420.0" y="708" font-size="11" text-anchor="middle" fill="#666">dbms/tx/lock.py</text>
+<rect x="548.0" y="664" width="228.0" height="58" rx="7" fill="#ffffff" stroke="#a33a3a" stroke-width="1.1"/>
+<text x="662.0" y="688" font-size="13" text-anchor="middle" fill="#1b1b1b">WAL + recovery + checkpoint</text>
+<text x="662.0" y="708" font-size="11" text-anchor="middle" fill="#666">dbms/tx/wal.py</text>
+<rect x="40" y="770" width="760" height="110" rx="10" fill="#e6f6f8" stroke="#1f6f7a" stroke-width="1.6"/>
+<text x="56" y="791" font-size="15" font-weight="bold" fill="#1f6f7a">M5  distributed layer</text>
+<rect x="64.0" y="800" width="167.5" height="58" rx="7" fill="#ffffff" stroke="#1f6f7a" stroke-width="1.1"/>
+<text x="147.8" y="824" font-size="13" text-anchor="middle" fill="#1b1b1b">Shards + replicas</text>
+<text x="147.8" y="844" font-size="11" text-anchor="middle" fill="#666">dbms/dist/shard.py</text>
+<rect x="245.5" y="800" width="167.5" height="58" rx="7" fill="#ffffff" stroke="#1f6f7a" stroke-width="1.1"/>
+<text x="329.2" y="824" font-size="13" text-anchor="middle" fill="#1b1b1b">Raft</text>
+<text x="329.2" y="844" font-size="11" text-anchor="middle" fill="#666">dbms/dist/raft.py</text>
+<rect x="427.0" y="800" width="167.5" height="58" rx="7" fill="#ffffff" stroke="#1f6f7a" stroke-width="1.1"/>
+<text x="510.8" y="824" font-size="13" text-anchor="middle" fill="#1b1b1b">Two-phase commit</text>
+<text x="510.8" y="844" font-size="11" text-anchor="middle" fill="#666">dbms/dist/twopc.py</text>
+<rect x="608.5" y="800" width="167.5" height="58" rx="7" fill="#ffffff" stroke="#1f6f7a" stroke-width="1.1"/>
+<text x="692.2" y="824" font-size="13" text-anchor="middle" fill="#1b1b1b">Exact top-k vectors</text>
+<text x="692.2" y="844" font-size="11" text-anchor="middle" fill="#666">dbms/dist/vector.py</text>
+<line x1="420.0" y1="200" x2="420.0" y2="220" stroke="#8a8a8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="420.0" y1="336" x2="420.0" y2="356" stroke="#8a8a8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="420.0" y1="472" x2="420.0" y2="492" stroke="#8a8a8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="420.0" y1="608" x2="420.0" y2="628" stroke="#8a8a8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="420.0" y1="744" x2="420.0" y2="764" stroke="#8a8a8a" stroke-width="1.6" marker-end="url(#arrow)"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8a8a8a"/></marker></defs>
+<rect x="830" y="86" width="250" height="424" rx="10" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.2"/>
+<text x="846" y="110" font-size="14" font-weight="bold" fill="#3a3a3a">Evidence and entry points</text>
+<rect x="844" y="120" width="222" height="64" rx="6" fill="#ffffff" stroke="#bdbdbd"/>
+<text x="856" y="145" font-size="12" fill="#1b1b1b">One command</text>
+<text x="856" y="164" font-size="11" fill="#666">demo/run_demo.py</text>
+<rect x="844" y="198" width="222" height="64" rx="6" fill="#ffffff" stroke="#bdbdbd"/>
+<text x="856" y="223" font-size="12" fill="#1b1b1b">Tests</text>
+<text x="856" y="242" font-size="11" fill="#666">tests/  (102)</text>
+<rect x="844" y="276" width="222" height="64" rx="6" fill="#ffffff" stroke="#bdbdbd"/>
+<text x="856" y="301" font-size="12" fill="#1b1b1b">Benchmarks</text>
+<text x="856" y="320" font-size="11" fill="#666">benchmarks/</text>
+<rect x="844" y="354" width="222" height="64" rx="6" fill="#ffffff" stroke="#bdbdbd"/>
+<text x="856" y="379" font-size="12" fill="#1b1b1b">Results</text>
+<text x="856" y="398" font-size="11" fill="#666">benchmarks/results/*.json</text>
+<rect x="844" y="432" width="222" height="64" rx="6" fill="#ffffff" stroke="#bdbdbd"/>
+<text x="856" y="457" font-size="12" fill="#1b1b1b">Docs</text>
+<text x="856" y="476" font-size="11" fill="#666">docs/milestone*.md</text>
+<text x="40" y="910" font-size="11" fill="#666">Queries read tables through the storage engine and the index objects. The transaction layer keeps its own MVCC version store, with the WAL as its durable record.</text>
+<text x="40" y="928" font-size="11" fill="#666">The distributed layer wraps shard stores and a Raft state machine and does not reach into the query engine.</text>
+</svg>
