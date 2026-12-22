@@ -18,6 +18,7 @@ Zewail City of Science and Technology, Fall 2026.
       sql/        parser, vectorized operators, cost-based planner, executor
       orm.py      ORM layer over the same parameterized statements
       tx/         transactions: MVCC version store, lock manager, WAL, recovery
+      dist/       sharding, replication, Raft, two-phase commit, vector search
       object_storage.py  content-addressed store for oversized values
       encryption.py      page-level encryption hook
     tests/        correctness tests (unittest, standard library only)
@@ -39,6 +40,7 @@ Run the benchmarks:
     python3 benchmarks/bench_indexes.py
     python3 benchmarks/bench_queries.py   # TPC-H Q1, Q3, Q6 at scale 0.01
     python3 benchmarks/bench_transactions.py
+    python3 benchmarks/bench_distributed.py
     python3 benchmarks/make_report.py   # rebuilds docs/benchmark-results.md
     python3 benchmarks/make_charts.py   # rebuilds the labeled charts in docs/charts/
 
@@ -62,7 +64,7 @@ Try the engine:
 | M2 | Advanced Indexing: object storage, encryption hooks, B+ Tree and LSM Tree indexes, workload-based index auto-selection, correctness tests and read/write performance comparisons | Implemented - docs/milestone2-indexing.md |
 | M3 | Query Processing Engine: SQL front end with bound parameters, ORM layer, vectorized executor, three join algorithms, cost-based optimizer with plan selection and EXPLAIN, declared TPC-H subset (Q1, Q3, Q6) | Implemented - docs/milestone3-query.md |
 | M4 | Transaction and Recovery System: MVCC with four isolation levels, strict 2PL with deadlock detection, CRC32 write-ahead log, analysis/redo/undo recovery, checkpoints | Implemented - docs/milestone4-transactions.md |
-| M5 | Distributed Layer | Pending |
+| M5 | Distributed Layer: consistent-hash sharding with replication and repair, Raft leader election and log replication, two-phase commit, exact top-k vector search | Implemented - docs/milestone5-distributed.md |
 | M6 | Full System Integration | Pending |
 
 Measured results for M1 and M2: docs/benchmark-results.md.
