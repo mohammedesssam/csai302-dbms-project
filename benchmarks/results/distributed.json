@@ -1,0 +1,234 @@
+{
+  "machine": {
+    "os": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+    "logical_cpus": 1,
+    "seed": 2026,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "concurrency": "single thread"
+  },
+  "vectors": {
+    "1000": {
+      "ms": {
+        "mean": 5.2,
+        "stdev": 0.08,
+        "median": 5.21,
+        "p95": 5.26,
+        "min": 5.05,
+        "max": 5.26,
+        "n": 5
+      },
+      "hits": {
+        "mean": 10,
+        "stdev": 0.0,
+        "median": 10,
+        "p95": 10,
+        "min": 10,
+        "max": 10,
+        "n": 5
+      }
+    },
+    "5000": {
+      "ms": {
+        "mean": 27.34,
+        "stdev": 0.24,
+        "median": 27.34,
+        "p95": 27.6,
+        "min": 27.03,
+        "max": 27.6,
+        "n": 5
+      },
+      "hits": {
+        "mean": 10,
+        "stdev": 0.0,
+        "median": 10,
+        "p95": 10,
+        "min": 10,
+        "max": 10,
+        "n": 5
+      }
+    },
+    "20000": {
+      "ms": {
+        "mean": 109.16,
+        "stdev": 0.73,
+        "median": 109.16,
+        "p95": 110.21,
+        "min": 108.28,
+        "max": 110.21,
+        "n": 5
+      },
+      "hits": {
+        "mean": 10,
+        "stdev": 0.0,
+        "median": 10,
+        "p95": 10,
+        "min": 10,
+        "max": 10,
+        "n": 5
+      }
+    }
+  },
+  "shards": {
+    "healthy": {
+      "ms": {
+        "mean": 14.78,
+        "stdev": 0.21,
+        "median": 14.89,
+        "p95": 14.99,
+        "min": 14.53,
+        "max": 14.99,
+        "n": 5
+      }
+    },
+    "one_shard_down": {
+      "ms": {
+        "mean": 14.35,
+        "stdev": 0.12,
+        "median": 14.29,
+        "p95": 14.5,
+        "min": 14.24,
+        "max": 14.5,
+        "n": 5
+      }
+    },
+    "repair": {
+      "ms": {
+        "mean": 20.14,
+        "stdev": 0.2,
+        "median": 20.13,
+        "p95": 20.46,
+        "min": 19.96,
+        "max": 20.46,
+        "n": 5
+      },
+      "repaired": {
+        "mean": 201,
+        "stdev": 0.0,
+        "median": 201,
+        "p95": 201,
+        "min": 201,
+        "max": 201,
+        "n": 5
+      }
+    }
+  },
+  "raft": {
+    "ms": {
+      "mean": 1.22,
+      "stdev": 0.02,
+      "median": 1.21,
+      "p95": 1.26,
+      "min": 1.2,
+      "max": 1.26,
+      "n": 5
+    },
+    "ticks_to_leader": {
+      "mean": 5,
+      "stdev": 0.0,
+      "median": 5,
+      "p95": 5,
+      "min": 5,
+      "max": 5,
+      "n": 5
+    },
+    "per_second": {
+      "mean": 41062.8,
+      "stdev": 837.2,
+      "median": 41297.0,
+      "p95": 41788.9,
+      "min": 39617.9,
+      "max": 41788.9,
+      "n": 5
+    },
+    "nodes_caught_up": {
+      "mean": 3,
+      "stdev": 0.0,
+      "median": 3,
+      "p95": 3,
+      "min": 3,
+      "max": 3,
+      "n": 5
+    }
+  },
+  "twopc": {
+    "commit": {
+      "ms": {
+        "mean": 17.05,
+        "stdev": 0.2,
+        "median": 17.03,
+        "p95": 17.36,
+        "min": 16.83,
+        "max": 17.36,
+        "n": 5
+      },
+      "per_second": {
+        "mean": 11730.5,
+        "stdev": 137.58,
+        "median": 11741.6,
+        "p95": 11883.9,
+        "min": 11518.4,
+        "max": 11883.9,
+        "n": 5
+      },
+      "commits": {
+        "mean": 200,
+        "stdev": 0.0,
+        "median": 200,
+        "p95": 200,
+        "min": 200,
+        "max": 200,
+        "n": 5
+      },
+      "aborts": {
+        "mean": 0,
+        "stdev": 0.0,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      }
+    },
+    "one_voter_no": {
+      "ms": {
+        "mean": 17.09,
+        "stdev": 0.36,
+        "median": 16.98,
+        "p95": 17.68,
+        "min": 16.74,
+        "max": 17.68,
+        "n": 5
+      },
+      "per_second": {
+        "mean": 11708.36,
+        "stdev": 239.3,
+        "median": 11780.6,
+        "p95": 11947.0,
+        "min": 11314.1,
+        "max": 11947.0,
+        "n": 5
+      },
+      "commits": {
+        "mean": 0,
+        "stdev": 0.0,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      },
+      "aborts": {
+        "mean": 200,
+        "stdev": 0.0,
+        "median": 200,
+        "p95": 200,
+        "min": 200,
+        "max": 200,
+        "n": 5
+      }
+    }
+  }
+}
