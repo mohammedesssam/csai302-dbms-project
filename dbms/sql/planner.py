@@ -184,10 +184,12 @@ class Planner:
         right = predicate.right
         if not isinstance(left, Column) or not isinstance(right, Column):
             return 10.0
-        stats = self.stats(left.table or right.table)
-        other = self.stats(right.table or left.table)
-        return float(max(1, max(stats.distinct.get(left.name, 1),
-                                other.distinct.get(right.name, 1))))
+        left_table = self.aliases.get(left.table, left.table or left_alias)
+        right_table = self.aliases.get(right.table, right.table or right_alias)
+        left_stats = self.stats(left_table)
+        right_stats = self.stats(right_table)
+        return float(max(1, max(left_stats.distinct.get(left.name, 1),
+                                right_stats.distinct.get(right.name, 1))))
 
     # ---------------- whole query ----------------
 
