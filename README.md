@@ -3,6 +3,10 @@
 Custom database management system built incrementally across six milestones.
 Zewail City of Science and Technology, Fall 2026.
 
+**Final report:** [docs/final-report.md](docs/final-report.md) ·
+**Architecture:** [docs/architecture.svg](docs/architecture.svg) ·
+**Release:** tag `v1.0-final`
+
 ## Team
 
 - Mohammed Essam Megahed (202301712)
@@ -20,6 +24,7 @@ Zewail City of Science and Technology, Fall 2026.
       tx/         transactions: MVCC version store, lock manager, WAL, recovery
       dist/       sharding, replication, Raft, two-phase commit, vector search
     demo/         run_demo.py: one command through all six milestones
+    tools/        make_architecture.py: regenerates docs/architecture.svg
       object_storage.py  content-addressed store for oversized values
       encryption.py      page-level encryption hook
     tests/        correctness tests (unittest, standard library only)
