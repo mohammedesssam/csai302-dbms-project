@@ -247,6 +247,27 @@ and distributed components keep separate stores. The integration tests check
 that the demo exits successfully and prints ten step markers. The clean-copy reproducibility pass is in
 `docs/milestone6-integration.md`.
 
+### Integration extension (latest implementation)
+
+The earlier paragraphs describe the original component smoke demo and its
+separate data stores. The added `demo/full_system.py` now exercises the same
+transactional records through the original paged storage and SQL optimizer,
+including an order/inventory JOIN and WAL restart after an interrupted write.
+The integrated distributed API combines consistent-hash sharding, per-shard
+Raft groups, and a durable two-phase decision log. The new optional vector
+extension stores model-tagged embeddings in MVCC product rows, builds a custom
+IVF index, and applies SQL filters before final cosine ranking.
+
+See [extension design and limitations](integrated-extension.md) for the
+architecture, physical snapshot strategy, model setup, recovery semantics,
+failure boundaries and commands. See [new measured results](integration-results.md)
+for actual integrated scaling, failure recovery and ANN recall/latency/throughput,
+index build/size/memory, and separate fixture encoding time. The default fixture
+is not a pretrained embedding model; the MiniLM path is implemented but
+requires optional dependencies and model weights to run. No full networked
+distributed SQL or strict serializability beyond the original row-lock scope
+is claimed. Original component results below remain historical measurements.
+
 ## 5. Experimental method
 
 Every benchmark follows the same protocol (`benchmarks/harness.py`): one

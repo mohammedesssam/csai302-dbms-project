@@ -1,0 +1,6 @@
+[ok] transactional paged JOIN: [{'id': 9001, 'quantity': 2, 'stock': 8}] join:nested_loop_join
+[ok] hybrid: [(101, 0.7071067811865476), (102, 0.4082482904638631)]
+[ok] recovered SQL: [{'id': 9001, 'quantity': 2, 'stock': 8}]
+[ok] cross-shard 2PC and Raft failover: s0-0 -> s0-1
+[ok] rejected cross-shard transaction leaves both values intact
+Embedding model: fixture-hashed-words-v1
