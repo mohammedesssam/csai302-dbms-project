@@ -52,7 +52,7 @@ def _cosine(left, right):
     norm = math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
     if norm == 0:
         return 0.0
-    return dot / norm
+    return max(-1.0, min(1.0, dot / norm))
 
 
 def _euclidean(left, right):

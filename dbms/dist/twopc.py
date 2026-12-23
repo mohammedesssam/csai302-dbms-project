@@ -55,8 +55,12 @@ class Coordinator:
 
     def _record(self, txid, decision, writes=None):
         self.decisions[txid] = {"decision": decision, "writes": dict(writes or {})}
-        with open(self.path, "wb") as f:
+        tmp = self.path + ".tmp"
+        with open(tmp, "wb") as f:
             pickle.dump(self.decisions, f, protocol=4)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.path)
 
     def run(self, txid, writes):
         """writes: {participant name: [(key, value), ...]}"""
@@ -81,6 +85,8 @@ class Coordinator:
             decision = record["decision"] if isinstance(record, dict) else record
             writes = record.get("writes", {}) if isinstance(record, dict) else {}
             for name, participant in self.participants.items():
+                if writes and name not in writes:
+                    continue
                 if decision == "commit" and txid not in participant.committed:
                     participant.commit(txid, writes.get(name))
                     replayed += 1
