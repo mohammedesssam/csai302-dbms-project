@@ -1,13 +1,12 @@
-"""End-to-end demonstration of the six milestones in one run.
+"""End-to-end Retail Orders and Product Search demo for the six milestones.
 
     python3 demo/run_demo.py
 
-It walks the same database through storage, indexing, query processing,
-transactions, recovery, sharding, replication, consensus, two-phase commit and
-exact vector search, prints what each step proved, and exits non-zero if any
-step fails.
+The smoke demo uses small retail fixtures. The separate TPC-H benchmark
+uses a larger customer/orders/lineitem dataset from the same domain.
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -17,7 +16,24 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 from dbms.dist import (Cluster, Coordinator, Node, Participant, Shard,
                        ShardedStore, VectorTable)
 from dbms.query import Database
-from dbms.tx import Database as TxDatabase, Deadlock, READ_COMMITTED, SERIALIZABLE
+from dbms.tx import Database as TxDatabase, READ_COMMITTED
+
+PRODUCTS = (
+    (101, "Wireless noise cancelling over ear headphones with Bluetooth"),
+    (102, "Bluetooth wireless earbuds with active noise cancellation"),
+    (103, "Stainless steel insulated water bottle"),
+    (104, "Wired mechanical keyboard with silent switches"),
+)
+FEATURE_TERMS = (
+    {"wireless", "bluetooth"}, {"noise", "cancelling", "cancellation"},
+    {"earbuds", "headphones"}, {"over", "ear"}, {"bottle", "water"},
+    {"keyboard", "switches"},
+)
+
+
+def description_embedding(text):
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    return [float(bool(words.intersection(terms))) for terms in FEATURE_TERMS]
 
 
 def step(name, detail):
@@ -61,37 +77,49 @@ def query_engine(db):
 
 
 def transactions(root):
-    txdb = TxDatabase(os.path.join(root, "tx"))
-    txdb.create_table("accounts", [("id", "int"), ("balance", "int")])
-    setup = txdb.begin()
-    first = txdb.insert(setup, "accounts", {"id": 1, "balance": 100})
-    second = txdb.insert(setup, "accounts", {"id": 2, "balance": 100})
-    txdb.commit(setup)
+    path = os.path.join(root, "tx")
+    txdb = TxDatabase(path)
+    txdb.create_table("inventory", [("product_id", "int"), ("stock", "int")])
+    txdb.create_table("orders", [("id", "int"), ("customer_id", "int"),
+                                ("product_id", "int"), ("quantity", "int")])
+    with txdb.begin() as setup:
+        stock_rid = txdb.insert(setup, "inventory", {"product_id": 101, "stock": 10})
 
-    transfer = txdb.begin(READ_COMMITTED)
-    txdb.update(transfer, "accounts", first, {"balance": 60})
-    txdb.update(transfer, "accounts", second, {"balance": 140})
-    txdb.commit(transfer)
+    def place_order(tx, order_id, quantity):
+        item = txdb.get(tx, "inventory", stock_rid, for_update=True)
+        if item["stock"] < quantity:
+            raise ValueError("not enough stock")
+        txdb.insert(tx, "orders", {"id": order_id, "customer_id": 7,
+                                  "product_id": item["product_id"], "quantity": quantity})
+        txdb.update(tx, "inventory", stock_rid, {"stock": item["stock"] - quantity})
 
-    aborted = txdb.begin()
-    txdb.update(aborted, "accounts", first, {"balance": 0})
-    txdb.abort(aborted)
+    def state(db):
+        with db.begin(READ_COMMITTED) as reader:
+            orders = [row["id"] for _, row in db.scan(reader, "orders")]
+            stock = db.get(reader, "inventory", stock_rid)["stock"]
+            return orders, stock
 
-    reader = txdb.begin()
-    balances = [row["balance"] for _, row in txdb.scan(reader, "accounts")]
-    txdb.commit(reader)
-    step("M4 transactions", f"committed transfer kept, aborted one rolled back: balances {balances}")
+    with txdb.begin(READ_COMMITTED) as order:
+        place_order(order, 9001, 2)
+    cancelled = txdb.begin(READ_COMMITTED)
+    place_order(cancelled, 9002, 1)
+    txdb.abort(cancelled)
+    orders, stock = state(txdb)
+    if (orders, stock) != ([9001], 8):
+        raise RuntimeError("order and inventory rollback did not agree")
+    step("M4 transactions", f"orders {orders}, product 101 stock {stock}; order 9002 rolled back")
 
+    unfinished = txdb.begin(READ_COMMITTED)
+    place_order(unfinished, 9003, 1)
     txdb.close()
-    recovered = TxDatabase(os.path.join(root, "tx"))
+    recovered = TxDatabase(path, autocommit_recovery=False)
     stats = recovered.recover()
-    reader = recovered.begin()
-    balances = [row["balance"] for _, row in recovered.scan(reader, "accounts")]
-    recovered.commit(reader)
-    step("M4 recovery", f"{stats['redone']} committed transactions replayed, "
-                        f"{stats['undone']} uncommitted dropped, balances {balances}")
+    orders, stock = state(recovered)
     recovered.close()
-    return balances
+    if (orders, stock) != ([9001], 8):
+        raise RuntimeError("WAL recovery did not preserve order and inventory")
+    step("M4 recovery", f"orders {orders}, product 101 stock {stock}; "
+                        f"{stats['undone']} aborted or unfinished transactions skipped")
 
 
 def distributed():
@@ -137,17 +165,20 @@ def distributed():
     step("M5 commit", f"two-phase commit decided {decision} with both shards, "
                       f"{refused} when one voted no (a={left.get('a')}, b={right.get('b')})")
 
-    table = VectorTable(3, "cosine")
-    for key, vector in (("a", [1, 0, 0]), ("b", [0.9, 0.1, 0]), ("c", [0, 1, 0])):
-        table.add(key, vector)
-    hits = table.search([1, 0, 0], k=2)
-    step("M5 vectors", f"exact top-2 cosine for [1,0,0]: "
-                       f"{[(key, round(score, 4)) for key, score in hits]}")
-
+    names = dict(PRODUCTS)
+    table = VectorTable(len(FEATURE_TERMS), "cosine")
+    for product_id, description in PRODUCTS:
+        table.add(product_id, description_embedding(description))
+    query = "wireless headphones with noise cancellation over the ear"
+    hits = table.search(description_embedding(query), k=2)
+    if [product_id for product_id, _ in hits] != [101, 102]:
+        raise RuntimeError("product search returned an unexpected ranking")
+    matches = [f"{product_id} {names[product_id]} ({score:.4f})" for product_id, score in hits]
+    step("M5 vectors", f"exact top-2 cosine for '{query}': {'; '.join(matches)}")
 
 def main():
     root = tempfile.mkdtemp(prefix="csai302-demo-")
-    print(f"CSAI302 project demonstration, working directory {root}\n")
+    print(f"CSAI302 Retail Orders and Product Search demonstration, working directory {root}\n")
     db = storage_and_indexes(root)
     query_engine(db)
     db.close()
