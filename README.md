@@ -13,6 +13,17 @@ Zewail City of Science and Technology, Fall 2026.
 - Ibrahim Atef (202301058)
 - Hany Mohammed (202302380)
 
+## Application domain: Retail Orders and Product Search
+
+The core model is `customer`, `product`, `orders`, `lineitem` (order lines),
+and `inventory`. The small demo uses `orders` and `orders_col` in the SQL
+engine, writes order and `inventory` records together through the transaction
+API, and searches a small product catalog by description using exact top-k
+cosine similarity. The TPC-H benchmark uses `customer`, `orders` and `lineitem`
+as a larger workload in the same retail domain. It does not model inventory or
+run the product search. See the [retail scenario](docs/final-report.md#retail-scenario)
+for the schema, sample records, SQL, and object-store example.
+
 ## Repository layout
 
     dbms/
