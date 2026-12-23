@@ -19,9 +19,13 @@ class WriteAheadLog:
         os.makedirs(directory, exist_ok=True)
         self.path = os.path.join(directory, LOG_NAME)
         self.records = self._read()
+        if os.path.exists(self.path):
+            with open(self.path, "r+b") as valid:
+                valid.truncate(self.valid_bytes)
         self.handle = open(self.path, "ab")
 
     def _read(self):
+        self.valid_bytes = 0
         if not os.path.exists(self.path):
             return []
         out = []
@@ -38,6 +42,7 @@ class WriteAheadLog:
                 if zlib.crc32(body) != crc:
                     break
                 out.append(pickle.loads(body))
+                self.valid_bytes = f.tell()
         return out
 
     def append(self, record, sync=True):

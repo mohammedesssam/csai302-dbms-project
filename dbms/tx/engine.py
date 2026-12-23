@@ -101,6 +101,7 @@ class Database:
         """Analysis, redo and undo: apply committed records, skip losers."""
         records = self.wal.records
         started = set()
+        self.next_txid = max([self.next_txid] + [r["txid"] + 1 for r in records])
         finished = set()
         for record in records:
             if record["type"] == "begin":
@@ -139,8 +140,11 @@ class Database:
             for version in chain:
                 if version.xmax == 0 and version.xmin != record["txid"]:
                     version.xmax = record["txid"]
-            if not any(version.xmin == record["txid"] for version in chain):
+            existing = next((v for v in chain if v.xmin == record["txid"]), None)
+            if existing is None:
                 chain.append(Version(record["rid"], record["txid"], 0, record["after"]))
+            else:
+                existing.data = record["after"]
         elif kind == "delete":
             for version in self.tables[record["table"]]["versions"].get(record["rid"], []):
                 if version.xmax == 0:
@@ -168,7 +172,7 @@ class Database:
             if name in self.tables:
                 raise ValueError(f"table exists: {name}")
             self.wal.append({"type": "create", "txid": 0, "table": name,
-                             "schema": list(schema)}, sync=False)
+                             "schema": list(schema)}, sync=True)
             self.tables[name] = {"schema": list(schema), "versions": {}, "next_rid": 1}
 
     def tables_of(self):
