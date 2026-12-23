@@ -17,7 +17,7 @@ script whose output is checked in.
 
     python3 demo/run_demo.py
 
-It creates a temporary database and walks the same data through:
+It creates temporary stores and walks the Retail Orders and Product Search scenario through:
 
 1. **M1 storage** — 2,000 rows written in both row and columnar layouts through
    the paged engine and the buffer pool, with hit/miss counters printed.
@@ -25,26 +25,26 @@ It creates a temporary database and walks the same data through:
    B+ Tree index, with both times and access paths printed.
 3. **M3 query processing** — a grouped, sorted aggregate over the table and a
    join between the row layout and the columnar layout, each with its plan.
-4. **M4 transactions** — a committed transfer, an aborted update, then a
-   reopen that replays committed work and drops the uncommitted one.
+4. **M4 transactions** — order placement changes the order and inventory records
+   together. A rollback and a reopen show that unsuccessful orders do not change stock.
 5. **M5 distributed layer** — 200 keys sharded over three nodes with two
    replicas, a read that survives its primary failing, keys written while a
    node was down, replica repair, a Raft election and replicated entry, a
    two-phase commit that succeeds and one that aborts on a no vote, and an
-   exact top-2 vector search.
+   exact top-2 cosine search over demo product descriptions.
 
 Sample output from the checked-in run:
 
     [ok] M1 storage: 2,000 rows in row and columnar layouts, buffer pool 19959 hits / 36 misses, policy LRU
-    [ok] M2 indexes: same 40 rows from full_scan (6.443 ms) and index:btree (1.402 ms)
-    [ok] M3 queries: 2 groups, top sort(keys=total desc)  est_rows=2 est_cost=4000, 7.992 ms
+    [ok] M2 indexes: same 40 rows from full_scan (6.396 ms) and index:btree (1.393 ms)
+    [ok] M3 queries: 2 groups, top sort(keys=total desc)  est_rows=2 est_cost=4000, 7.815 ms
     [ok] M3 joins: row-layout joined to columnar on id: 5 rows, plan join:hash_join
-    [ok] M4 transactions: committed transfer kept, aborted one rolled back: balances [60, 140]
-    [ok] M4 recovery: 3 committed transactions replayed, 1 uncommitted dropped, balances [60, 140]
+    [ok] M4 transactions: orders [9001], product 101 stock 8; order 9002 rolled back
+    [ok] M4 recovery: orders [9001], product 101 stock 8; 2 aborted or unfinished transactions skipped
     [ok] M5 sharding: 200 keys over 3 shards {'s1': 125, 's2': 153, 's3': 122}, read after failing s2 still returned 7, 46 keys repaired
     [ok] M5 raft: leader n0 elected after 5 ticks, entry applied on 3 of 3 nodes
     [ok] M5 commit: two-phase commit decided commit with both shards, abort when one voted no (a=1, b=2)
-    [ok] M5 vectors: exact top-2 cosine for [1,0,0]: [('a', 1.0), ('b', 0.9939)]
+    [ok] M5 vectors: exact top-2 cosine for 'wireless headphones with noise cancellation over the ear': 101 Wireless noise cancelling over ear headphones with Bluetooth (1.0000); 102 Bluetooth wireless earbuds with active noise cancellation (0.8660)
 
 The demo exits non-zero if any step fails, so it works as a smoke test as well
 as a demonstration. `tests/test_integration.py` runs it twice and checks that
