@@ -23,6 +23,7 @@ log and the consensus code are ours.
 
 The objective was one system that grows through the milestones rather than six
 disconnected demos, and evidence that each part works and how fast it is.
+The application domain is **Retail Orders and Product Search**.
 
 ## 2. Scope, requirements and assumptions
 
@@ -45,6 +46,72 @@ disconnected demos, and evidence that each part works and how fast it is.
 * **Assumptions.** Single machine, single process, one writer path per table,
   no NULLs, equi-joins only, dates stored as ISO text so lexicographic order
   equals date order.
+
+### Retail scenario
+
+| Core table | Fields and sample record |
+| --- | --- |
+| `customer` | `customer_id`, `name`, `region`: `(7, 'Demo Customer', 'north')` |
+| `product` | `product_id`, `description`, `image_oid`: `(101, 'Wireless noise cancelling over ear headphones with Bluetooth', oid)` |
+| `orders` | `order_id`, `customer_id`, `order_date`, `amount`: `(9001, 7, '2026-12-23', 1598.00)` |
+| `lineitem` | `order_id`, `product_id`, `quantity`, `unit_price`: `(9001, 101, 2, 799.00)` |
+| `inventory` | `product_id`, `stock`: `(101, 10)` before order 9001, `(101, 8)` after commit |
+
+The table describes the proposed application model and synthetic sample records,
+not a deployed schema. In the smoke demo, the paged SQL engine runs `orders(id,
+customer, amount, region)` and its columnar mirror `orders_col`. A separate
+MVCC store uses `orders(id, customer_id, product_id, quantity)` and
+`inventory(product_id, stock)` for the order transaction. The product fixtures
+are Python records, indexed in M5's `VectorTable`, not rows in the SQL demo.
+The TPC-H benchmark is a larger workload in the same retail domain: `customer`,
+`orders`, and `lineitem` are real tables in that benchmark, while `l_partkey`
+identifies the product without a separate product catalog in the tested subset.
+It is not the dataset the smoke demo loads.
+
+**Three representative SQL queries.** These use the actual paged SQL demo schema:
+
+```sql
+-- Customer order history: compare this before and after the B+ Tree index.
+SELECT id FROM orders WHERE customer = 7;
+
+-- Order count and total sales by region.
+SELECT region, count(*) AS n, sum(amount) AS total
+FROM orders GROUP BY region ORDER BY total DESC;
+
+-- Verify equivalent keys across the two physical layouts for sample orders.
+SELECT o.id, o.amount FROM orders o
+JOIN orders_col c ON o.id = c.id WHERE o.id < 5;
+```
+
+TPC-H Q1, Q3, and Q6 exercise related retail analytics at scale: line-item
+rollups, order revenue by customer segment and dates, and the revenue effect
+of a discount range. The app's product-description query uses M5's same exact
+cosine search. It embeds both the query and the catalog descriptions using six
+binary word-group features, not a trained embedding model. The demo query
+`wireless headphones with noise cancellation over the ear` ranks products
+101 and 102 first, at cosine scores 1.0000 and 0.8660.
+
+**Multi-record transaction.** The demo acquires the row lock on product 101's
+inventory, checks that stock is sufficient, inserts order 9001 for two units,
+and updates stock from 10 to 8 within the same transaction. It rolls back a
+second order and leaves a third unfinished before reopening the database.
+WAL recovery keeps order 9001 and stock 8 and excludes both unsuccessful orders.
+This uses the Python MVCC API, not SQL `UPDATE`.
+
+**Object storage example.** Keep product image bytes in the existing local
+`ObjectStore` and only their object ID in `product.image_oid`. The engine
+returns a content-addressed ID; reading it back returns the original bytes.
+For example, with `db` bound to the paged SQL demo's `Database`:
+
+```python
+image = b'<svg xmlns="http://www.w3.org/2000/svg"><circle r="8"/></svg>'
+objects = db.engine.objects
+image_oid = objects.put(image)
+assert objects.get(image_oid) == image
+```
+
+Here the catalog would store `image_oid`; the example does not add a product
+images table or call an external object-storage service.
 
 ## 3. Architecture
 
@@ -173,11 +240,11 @@ should be); 1,000 sharded writes plus 1,000 reads in 14.78 ms healthy and
 
 ### 4.6 M6 — integration
 
-`python3 demo/run_demo.py` walks one database through storage, indexing, query
-processing, transactions, recovery, sharding, replication, consensus,
-two-phase commit and vector search, printing one line per step and exiting
-non-zero on any failure. `tests/test_integration.py` runs it twice and requires
-all ten steps to pass both times. The clean-copy reproducibility pass is in
+`python3 demo/run_demo.py` demonstrates storage, indexing, query processing,
+transactions, recovery, sharding, replication, consensus, two-phase commit and
+vector search using small fixtures from the retail domain. The paged SQL, MVCC
+and distributed components keep separate stores. The integration tests check
+that the demo exits successfully and prints ten step markers. The clean-copy reproducibility pass is in
 `docs/milestone6-integration.md`.
 
 ## 5. Experimental method
