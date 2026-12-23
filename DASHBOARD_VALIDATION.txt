@@ -1,0 +1,13 @@
+Dashboard validation on Python 3.12 / Streamlit 1.69.0
+- All eight pages opened in Streamlit AppTest.
+- All six interactive experiment buttons ran successfully.
+- Storage and index experiments returned real engine metrics.
+- SQL JOIN returned committed order and inventory records.
+- Transaction backend tested commit, rollback, crash-before-commit.
+- Distributed backend tested healthy commit, isolated leader, prepare
+  rejection and loss of quorum; all expected outcomes verified.
+- Hybrid search was tested with the offline hashed-word fixture.
+  MiniLM is supported by the project's existing implementation and
+  was previously run on the student's Windows machine; a fresh
+  pretrained-model run through the dashboard was not performed here.
+- The Benchmarks page read existing JSON and did not modify it.
