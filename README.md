@@ -189,7 +189,18 @@ with semantic similarity ranking.
 python demo/full_system.py --pretrained
 ```
 
-The pretrained model is downloaded automatically on the first run.
+The pretrained model is downloaded automatically on the first run. For offline
+use, the ONNX weights and tokenizer are attached to the
+[v2.1.0 release](https://github.com/mohammedesssam/csai302-dbms-project/releases/tag/v2.1.0)
+as `model.onnx.part-00` to `model.onnx.part-03` plus `tokenizer.json` (split to
+stay under the asset upload limit):
+
+```bash
+mkdir -p models/all-MiniLM-L6-v2 && cd models/all-MiniLM-L6-v2
+for p in 00 01 02 03; do curl -LO https://github.com/mohammedesssam/csai302-dbms-project/releases/download/v2.1.0/model.onnx.part-$p; done
+curl -LO https://github.com/mohammedesssam/csai302-dbms-project/releases/download/v2.1.0/tokenizer.json
+cat model.onnx.part-* > model.onnx   # sha256 6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452
+```
 
 The default demonstration also provides a deterministic hashed-word
 embedding fixture for offline correctness testing. This fixture is not
